@@ -56,3 +56,24 @@ export interface ListDiagramsResult {
 export interface SearchDiagramsResult {
     searchDiagrams: DiagramSummary[];
 }
+
+export interface DiagramVisibility {
+    id: string;
+    isPublic?: boolean | null;
+}
+
+export interface GetDiagramVisibilityResult {
+    getDiagram: DiagramVisibility | null;
+}
+
+export interface SetDiagramVisibilityResult {
+    setDiagramVisibility: DiagramVisibility | null;
+}
+
+export interface PublicDiagram {
+    id: string;
+    title: string;
+    description?: string | null;
+    code: string;
+    updatedAt: string;
+}

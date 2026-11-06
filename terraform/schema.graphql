@@ -11,7 +11,19 @@ type Diagram {
   svgPreview: String
   tags: [String!]
   projectId: String
+  isPublic: Boolean
   createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+# Read-only view of a diagram its owner has shared. Readable with the public
+# API key so people without an account can open share links. Deliberately
+# leaves out userId and other private fields.
+type PublicDiagram @aws_api_key @aws_cognito_user_pools {
+  id: ID!
+  title: String!
+  description: String
+  code: String!
   updatedAt: AWSDateTime!
 }
 
@@ -74,6 +86,8 @@ type Query {
   searchDiagrams(searchTerm: String!, projectId: String): [Diagram!]!
   getProject(projectId: ID!): Project
   listProjects(limit: Int, nextToken: String): ProjectConnection!
+  # The only operation the public API key can call.
+  getPublicDiagram(id: ID!): PublicDiagram @aws_api_key @aws_cognito_user_pools
 }
 
 type Mutation {
@@ -84,6 +98,7 @@ type Mutation {
   updateProject(input: UpdateProjectInput!): Project
   deleteProject(projectId: ID!): Project
   moveAllDiagramsToUncategorized(projectId: ID!): Int!
+  setDiagramVisibility(id: ID!, isPublic: Boolean!): Diagram
 }
 
 type Subscription {

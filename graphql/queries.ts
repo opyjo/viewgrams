@@ -51,3 +51,14 @@ export const SEARCH_DIAGRAMS = gql`
     }
   }
 `;
+
+// Kept separate from GET_DIAGRAM so the editor keeps working if the backend
+// hasn't been deployed with the sharing fields yet.
+export const GET_DIAGRAM_VISIBILITY = gql`
+  query GetDiagramVisibility($id: ID!) {
+    getDiagram(id: $id) {
+      id
+      isPublic
+    }
+  }
+`;

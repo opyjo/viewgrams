@@ -13,3 +13,9 @@ output "cognito_user_pool_id" {
 output "cognito_client_id" {
   value = aws_cognito_user_pool_client.frontend.id
 }
+
+# Read with: tofu output -raw appsync_public_api_key
+output "appsync_public_api_key" {
+  value     = aws_appsync_api_key.public.key
+  sensitive = true
+}

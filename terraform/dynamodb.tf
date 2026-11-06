@@ -26,6 +26,15 @@ resource "aws_dynamodb_table" "diagrams" {
     projection_type = "ALL"
   }
 
+  # Looks a diagram up by id alone, for public share links (the table key also needs userId).
+  # Only the fields a shared view shows are projected.
+  global_secondary_index {
+    name               = "DiagramIdIndex"
+    hash_key           = "id"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["title", "description", "code", "updatedAt", "isPublic"]
+  }
+
   tags = {
     Name        = "${var.app_name}-diagrams-table"
     Environment = var.environment

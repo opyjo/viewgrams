@@ -9,6 +9,12 @@ resource "aws_appsync_graphql_api" "diagrams" {
     user_pool_id   = aws_cognito_user_pool.main.id
   }
 
+  # Public share links. Only fields marked @aws_api_key in the schema
+  # (getPublicDiagram) accept this key; everything else still needs Cognito.
+  additional_authentication_provider {
+    authentication_type = "API_KEY"
+  }
+
   schema = file("${path.module}/schema.graphql")
 
   tags = {
@@ -262,4 +268,42 @@ resource "aws_appsync_resolver" "move_all_diagrams_to_uncategorized" {
 
   request_template  = file("${path.module}/resolvers/Mutation.moveAllDiagramsToUncategorized.req.vtl")
   response_template = file("${path.module}/resolvers/Mutation.moveAllDiagramsToUncategorized.res.vtl")
+}
+
+# ==================== PUBLIC SHARING ====================
+
+# API key the frontend uses to load shared diagrams without signing in.
+# AppSync keys last at most 365 days. To rotate it:
+#   tofu apply -replace=aws_appsync_api_key.public
+# then update NEXT_PUBLIC_APPSYNC_API_KEY and redeploy the frontend.
+resource "aws_appsync_api_key" "public" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  description = "Read-only access to diagrams their owners have shared"
+  expires     = timeadd(timestamp(), "8736h") # 364 days
+
+  lifecycle {
+    ignore_changes = [expires]
+  }
+}
+
+# Query: getPublicDiagram
+resource "aws_appsync_resolver" "get_public_diagram" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  type        = "Query"
+  field       = "getPublicDiagram"
+  data_source = aws_appsync_datasource.diagrams.name
+
+  request_template  = file("${path.module}/resolvers/Query.getPublicDiagram.req.vtl")
+  response_template = file("${path.module}/resolvers/Query.getPublicDiagram.res.vtl")
+}
+
+# Mutation: setDiagramVisibility
+resource "aws_appsync_resolver" "set_diagram_visibility" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  type        = "Mutation"
+  field       = "setDiagramVisibility"
+  data_source = aws_appsync_datasource.diagrams.name
+
+  request_template  = file("${path.module}/resolvers/Mutation.setDiagramVisibility.req.vtl")
+  response_template = file("${path.module}/resolvers/Mutation.setDiagramVisibility.res.vtl")
 }

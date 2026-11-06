@@ -17,6 +17,7 @@ interface CodeEditorProps {
     onSave?: () => void;
     onExport?: () => void;
     onNew?: () => void;
+    error?: { message: string; line: number | null } | null;
     className?: string;
 }
 
@@ -32,6 +33,7 @@ export default function CodeEditor({
     onSave,
     onExport,
     onNew,
+    error,
     className,
 }: CodeEditorProps) {
     return (
@@ -41,7 +43,7 @@ export default function CodeEditor({
                     <p className='text-[10px] uppercase tracking-wider text-slate-500 font-semibold'>Editor</p>
                     <p className='text-sm font-semibold text-slate-700'>Mermaid source</p>
                 </div>
-                <span className='text-[10px] text-slate-400'>Ctrl/Cmd+S to save</span>
+                <span className='text-[10px] text-slate-400'>Ctrl+Space for suggestions · Ctrl/Cmd+S to save</span>
             </div>
             <div className='px-4 py-3 border-b border-slate-200 bg-white/40 space-y-2.5'>
                 <div>
@@ -76,6 +78,7 @@ export default function CodeEditor({
                     onSave={onSave}
                     onExport={onExport}
                     onNew={onNew}
+                    error={error}
                 />
             </div>
         </div>

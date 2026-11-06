@@ -5,13 +5,17 @@ import { useLazyQuery, useMutation } from '@apollo/client/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Header from '@/components/ui/Header';
 import CodeEditor from '@/components/editor/CodeEditor';
-import PreviewPanel from '@/components/editor/PreviewPanel';
+import PreviewPanel, { type DiagramError } from '@/components/editor/PreviewPanel';
 import ResizeHandle from '@/components/editor/ResizeHandle';
 import ExampleSelector from '@/components/ui/ExampleSelector';
 import QuickProjectCreate from '@/components/ui/QuickProjectCreate';
-import VersionHistory from '@/components/editor/VersionHistory';
 import AuthModal from '@/components/ui/AuthModal';
-import { defaultCode } from '@/lib/examples';
+import ShareDialog from '@/components/ui/ShareDialog';
+import { defaultCode, examples } from '@/lib/examples';
+import { createThumbnail } from '@/lib/export';
+import { takeEditorImport } from '@/lib/editor-import';
+import { useDiagramSettings } from '@/hooks/useDiagramSettings';
+import { useDiagramExport } from '@/hooks/useDiagramExport';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/Toast';
@@ -39,6 +43,9 @@ export default function MermaidApp() {
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [mobileTab, setMobileTab] = useState<'code' | 'preview'>('code');
     const [draftBanner, setDraftBanner] = useState(false);
+    const [diagramError, setDiagramError] = useState<DiagramError | null>(null);
+    const [shareOpen, setShareOpen] = useState(false);
+    const { settings, updateSettings } = useDiagramSettings();
     const containerRef = useRef<HTMLDivElement>(null);
 
     const router = useRouter();
@@ -63,6 +70,14 @@ export default function MermaidApp() {
     // Load draft on mount
     useEffect(() => {
         if (diagramParam) return; // will load from server
+        // "Open a copy" from a shared diagram takes priority over an old draft.
+        const imported = takeEditorImport();
+        if (imported) {
+            setCode(imported.code);
+            setTitle(imported.title);
+            setLastSavedCode('');
+            return;
+        }
         const draft = loadDraft();
         if (draft && draft.code !== defaultCode && Date.now() - draft.timestamp < 86400000) {
             setDraftBanner(true);
@@ -86,52 +101,7 @@ export default function MermaidApp() {
         clearDraft(activeDiagramId);
     };
 
-    const sanitizeFilename = (name: string) => {
-        return name.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '-') || 'diagram';
-    };
-
-    const handleExport = useCallback((type: 'svg' | 'png') => {
-        const svgElement = document.querySelector('#mermaid-preview svg') as HTMLElement;
-        if (!svgElement) return;
-
-        const filename = sanitizeFilename(title || 'diagram');
-
-        if (type === 'svg') {
-            const svgData = new XMLSerializer().serializeToString(svgElement);
-            const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement('a');
-            downloadLink.href = svgUrl;
-            downloadLink.download = `${filename}.svg`;
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            URL.revokeObjectURL(svgUrl);
-        } else {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            const data = new XMLSerializer().serializeToString(svgElement);
-            const img = new Image();
-            const blob = new Blob([data], { type: 'image/svg+xml' });
-            const url = URL.createObjectURL(blob);
-
-            img.onload = function () {
-                canvas.width = img.width * 2;
-                canvas.height = img.height * 2;
-                ctx?.scale(2, 2);
-                ctx?.drawImage(img, 0, 0);
-                URL.revokeObjectURL(url);
-                const pngUrl = canvas.toDataURL('image/png');
-                const downloadLink = document.createElement('a');
-                downloadLink.href = pngUrl;
-                downloadLink.download = `${filename}.png`;
-                document.body.appendChild(downloadLink);
-                downloadLink.click();
-                document.body.removeChild(downloadLink);
-            };
-            img.src = url;
-        }
-    }, [title]);
+    const handleExport = useDiagramExport({ code, title, settings });
 
     const handleSave = useCallback(async () => {
         setSaveError(null);
@@ -155,11 +125,13 @@ export default function MermaidApp() {
 
         try {
             const resolvedTitle = title.trim() || `Untitled Diagram ${new Date().toLocaleString()}`;
+            // A compact image thumbnail rather than the full SVG keeps the record well under DynamoDB's 400 KB limit.
+            const thumbnail = await createThumbnail(code, settings);
             const input = {
                 title: resolvedTitle,
                 description: description.trim() || null,
                 code,
-                svgPreview: renderedSvg,
+                svgPreview: thumbnail,
                 projectId: projectId || null,
             };
 
@@ -195,7 +167,7 @@ export default function MermaidApp() {
         } finally {
             setSaving(false);
         }
-    }, [session, code, renderedSvg, title, description, projectId, activeDiagramId, openAuth, updateDiagram, createDiagram, clearDraft, toast]);
+    }, [session, code, renderedSvg, settings, title, description, projectId, activeDiagramId, openAuth, updateDiagram, createDiagram, clearDraft, toast]);
 
     const handleView = () => {
         if (typeof window !== 'undefined') {
@@ -275,6 +247,14 @@ export default function MermaidApp() {
         setEditorWidth((prev) => Math.min(70, Math.max(25, prev + deltaPercent)));
     }, []);
 
+    const handleSelectTemplate = useCallback((templateCode: string) => {
+        const isTemplate = code === defaultCode || examples.some((example) => example.code === code);
+        if (isDirty && !isTemplate && code.trim() && !window.confirm('Replace your current diagram with this template? Unsaved changes will be lost.')) {
+            return;
+        }
+        setCode(templateCode);
+    }, [code, isDirty]);
+
     const handleRestoreVersion = (versionCode: string) => {
         setCode(versionCode);
         toast('Version restored');
@@ -282,7 +262,7 @@ export default function MermaidApp() {
 
     useKeyboardShortcuts({
         onSave: handleSave,
-        onExport: () => handleExport('svg'),
+        onExport: () => void handleExport('svg'),
         onNew: handleNew,
     });
 
@@ -304,6 +284,7 @@ export default function MermaidApp() {
                 onDuplicate={activeDiagramId ? handleDuplicate : undefined}
                 diagramId={activeDiagramId}
                 onRestoreVersion={handleRestoreVersion}
+                onShare={activeDiagramId ? () => setShareOpen(true) : undefined}
             />
 
             {/* Draft restore banner */}
@@ -364,7 +345,7 @@ export default function MermaidApp() {
                                 <p className='text-[10px] text-slate-400 mt-0.5'>Pick a starting point</p>
                             </div>
                             <div className='flex-1 overflow-y-auto p-3 custom-scrollbar'>
-                                <ExampleSelector onSelect={setCode} />
+                                <ExampleSelector onSelect={handleSelectTemplate} />
                             </div>
                             <div className='p-3 border-t border-slate-200 bg-white/40'>
                                 {saveError ? (
@@ -394,8 +375,9 @@ export default function MermaidApp() {
                             onDescriptionChange={setDescription}
                             onProjectIdChange={setProjectId}
                             onSave={handleSave}
-                            onExport={() => handleExport('svg')}
+                            onExport={() => void handleExport('svg')}
                             onNew={handleNew}
+                            error={diagramError}
                             className='w-full fade-up'
                         />
                     </div>
@@ -407,13 +389,25 @@ export default function MermaidApp() {
                     <div className={`md:flex md:flex-1 ${mobileTab === 'preview' ? 'flex flex-1' : 'hidden'} md:!flex`}>
                         <PreviewPanel
                             code={debouncedCode}
+                            settings={settings}
+                            onSettingsChange={updateSettings}
                             className='flex-1 fade-up'
                             onRendered={setRenderedSvg}
+                            onError={setDiagramError}
                             onView={handleView}
                         />
                     </div>
                 </div>
             </main>
+
+            {activeDiagramId && (
+                <ShareDialog
+                    open={shareOpen}
+                    onClose={() => setShareOpen(false)}
+                    diagramId={activeDiagramId}
+                    hasUnsavedChanges={isDirty}
+                />
+            )}
 
             <AuthModal
                 open={authOpen}

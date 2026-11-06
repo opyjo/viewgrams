@@ -2,15 +2,17 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Cloud, Copy, Eye, LogIn, LogOut, Plus, Save, Sparkles } from 'lucide-react';
+import { Cloud, Copy, Eye, LogIn, LogOut, Plus, Save, Share2, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ExportDropdown from './ExportDropdown';
 import VersionHistory from '@/components/editor/VersionHistory';
+import type { ExportAction } from '@/lib/export';
 
 interface HeaderProps {
     title?: string;
     onSave?: () => void;
-    onExport?: (type: 'svg' | 'png') => void;
+    onExport?: (action: ExportAction) => void;
+    onShare?: () => void;
     onView?: () => void;
     onNew?: () => void;
     onSignOut?: () => void;
@@ -30,6 +32,7 @@ interface HeaderProps {
 export default function Header({
     onSave,
     onExport,
+    onShare,
     onView,
     onNew,
     onSignOut,
@@ -127,6 +130,16 @@ export default function Header({
                                 diagramId={diagramId}
                                 onRestore={onRestoreVersion}
                             />
+                        )}
+                        {onShare && (
+                            <button
+                                onClick={onShare}
+                                className='flex items-center gap-2 px-3 py-2 text-slate-200 hover:bg-white/10 rounded-full transition-all text-sm font-medium'
+                                title='Share a read-only link'
+                            >
+                                <Share2 size={16} />
+                                <span className='hidden lg:inline'>Share</span>
+                            </button>
                         )}
                         {onExport && <ExportDropdown onExport={onExport} />}
                         {onSave && (

@@ -1,0 +1,8 @@
+#if($ctx.error)
+  #if($ctx.error.type == "DynamoDB:ConditionalCheckFailedException")
+    $util.error("Diagram not found", "NotFound")
+  #else
+    $util.error($ctx.error.message, $ctx.error.type)
+  #end
+#end
+$util.toJson($ctx.result)

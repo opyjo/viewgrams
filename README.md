@@ -4,10 +4,14 @@ A modern Mermaid diagram viewer and editor built with Next.js and AWS.
 
 ## Features
 
-- Create and edit Mermaid diagrams
-- Real-time diagram rendering
-- Save diagrams to AWS (DynamoDB)
-- Store diagram assets in S3 (SVG + source)
+- Create and edit Mermaid diagrams, with Mermaid syntax highlighting, autocomplete and inline error markers
+- Real-time rendering that keeps the last good diagram on screen while you fix errors
+- Pan and zoom (drag, Ctrl/pinch to zoom, fit to screen) in the editor, focus view and shared view
+- Themes (default, neutral, forest, dark, base), a hand-drawn style and background options
+- Export SVG, PNG (1×/2×/4×) and `.mmd` source; copy as PNG, SVG markup or a Markdown code block
+- 21 searchable templates covering every Mermaid diagram type
+- Save diagrams to AWS (DynamoDB), with compact image thumbnails
+- Read-only share links that work without an account
 - User authentication with AWS Cognito
 - GraphQL API with AWS AppSync
 
@@ -51,6 +55,8 @@ NEXT_PUBLIC_APPSYNC_URL=your_appsync_url
 NEXT_PUBLIC_COGNITO_USER_POOL_ID=your_pool_id
 NEXT_PUBLIC_COGNITO_CLIENT_ID=your_client_id
 NEXT_PUBLIC_COGNITO_REGION=us-east-2
+# Public, read-only key used by share links (tofu output -raw appsync_public_api_key)
+NEXT_PUBLIC_APPSYNC_API_KEY=da2-your_public_api_key
 AWS_REGION=us-east-2
 AWS_S3_BUCKET=your_bucket_name
 ```
@@ -69,6 +75,16 @@ npm test
 ```
 
 Open [http://localhost:3000](http://localhost:3000) to see the app.
+
+## Sharing diagrams
+
+Signed-in users can turn on a read-only link for a saved diagram (**Share** in the editor header).
+Links open at `/shared/<diagram id>` and work without an account.
+
+This uses an AppSync API key that can call only `getPublicDiagram`; every other operation still
+requires Cognito. After `tofu apply`, set `NEXT_PUBLIC_APPSYNC_API_KEY` from
+`tofu output -raw appsync_public_api_key` and redeploy the frontend. AppSync keys expire after at most
+365 days: rotate with `tofu apply -replace=aws_appsync_api_key.public` and update the variable.
 
 ## AWS Deployment
 

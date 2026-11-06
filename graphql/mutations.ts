@@ -37,3 +37,12 @@ export const DELETE_DIAGRAM = gql`
     }
   }
 `;
+
+export const SET_DIAGRAM_VISIBILITY = gql`
+  mutation SetDiagramVisibility($id: ID!, $isPublic: Boolean!) {
+    setDiagramVisibility(id: $id, isPublic: $isPublic) {
+      id
+      isPublic
+    }
+  }
+`;

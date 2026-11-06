@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/Toast';
 import AuthModal from '@/components/ui/AuthModal';
 import { sanitizeSvg } from '@/lib/sanitize';
+import { isImageDataUrl } from '@/lib/svg-utils';
 import { CREATE_DIAGRAM, DELETE_DIAGRAM } from '@/graphql/mutations';
 import { LIST_DIAGRAMS, SEARCH_DIAGRAMS } from '@/graphql/queries';
 import { LIST_PROJECTS } from '@/graphql/projectQueries';
@@ -365,7 +366,15 @@ export default function SavedDiagramsPage() {
                                             </div>
                                         </div>
                                         <div className='h-28 bg-slate-50 rounded-xl mb-3 flex items-center justify-center border border-slate-200 overflow-hidden'>
-                                            {diagram.svgPreview ? (
+                                            {diagram.svgPreview && isImageDataUrl(diagram.svgPreview) ? (
+                                                // eslint-disable-next-line @next/next/no-img-element -- data URL thumbnail, nothing for next/image to optimise
+                                                <img
+                                                    src={diagram.svgPreview}
+                                                    alt=''
+                                                    loading='lazy'
+                                                    className='w-full h-full object-contain'
+                                                />
+                                            ) : diagram.svgPreview ? (
                                                 <div
                                                     className='w-full h-full flex items-center justify-center [&>svg]:w-full [&>svg]:h-full [&>svg]:max-h-full [&>svg]:max-w-full'
                                                     dangerouslySetInnerHTML={{ __html: sanitizeSvg(diagram.svgPreview) }}

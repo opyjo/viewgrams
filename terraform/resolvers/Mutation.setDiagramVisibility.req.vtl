@@ -1,0 +1,20 @@
+## Owners only: the key includes the caller's own userId, and the condition
+## stops this from creating an empty record for an id they don't own.
+{
+  "version": "2017-02-28",
+  "operation": "UpdateItem",
+  "key": {
+    "userId": $util.dynamodb.toDynamoDBJson($ctx.identity.sub),
+    "id": $util.dynamodb.toDynamoDBJson($ctx.args.id)
+  },
+  "update": {
+    "expression": "SET isPublic = :isPublic",
+    "expressionValues": {
+      ":isPublic": $util.dynamodb.toDynamoDBJson($ctx.args.isPublic)
+    }
+  },
+  "condition": {
+    "expression": "attribute_exists(#id)",
+    "expressionNames": { "#id": "id" }
+  }
+}

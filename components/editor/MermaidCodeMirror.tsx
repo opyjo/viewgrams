@@ -4,7 +4,10 @@ import React, { useEffect, useRef } from 'react';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection, placeholder as cmPlaceholder } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { markdown } from '@codemirror/lang-markdown';
+import { bracketMatching } from '@codemirror/language';
+import { closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
+import { lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
+import { mermaidSupport } from '@/lib/codemirror-mermaid';
 
 interface MermaidCodeMirrorProps {
     value: string;
@@ -13,6 +16,8 @@ interface MermaidCodeMirrorProps {
     onExport?: () => void;
     onNew?: () => void;
     placeholder?: string;
+    /** Rendering error to mark in the editor (line is 1-based, null when unknown). */
+    error?: { message: string; line: number | null } | null;
 }
 
 const lightTheme = EditorView.theme({
@@ -64,6 +69,7 @@ export default function MermaidCodeMirror({
     onExport,
     onNew,
     placeholder = 'Enter Mermaid code here...',
+    error = null,
 }: MermaidCodeMirrorProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
@@ -99,12 +105,15 @@ export default function MermaidCodeMirror({
             doc: value,
             extensions: [
                 customKeymap,
-                keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+                keymap.of([...closeBracketsKeymap, ...completionKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
                 history(),
                 lineNumbers(),
                 highlightActiveLine(),
                 drawSelection(),
-                markdown(),
+                mermaidSupport(),
+                bracketMatching(),
+                closeBrackets(),
+                lintGutter(),
                 lightTheme,
                 cmPlaceholder(placeholder),
                 EditorView.updateListener.of((update) => {
@@ -142,6 +151,26 @@ export default function MermaidCodeMirror({
             });
         }
     }, [value]);
+
+    // Underline the line Mermaid complained about, with the message on hover.
+    useEffect(() => {
+        const view = viewRef.current;
+        if (!view) return;
+        const diagnostics: Diagnostic[] = [];
+        if (error) {
+            const doc = view.state.doc;
+            const lineNumber = error.line ? Math.min(Math.max(error.line, 1), doc.lines) : null;
+            const line = lineNumber ? doc.line(lineNumber) : null;
+            diagnostics.push({
+                from: line ? line.from : 0,
+                to: line ? Math.max(line.to, line.from) : Math.min(doc.length, doc.line(1).to),
+                severity: 'error',
+                message: error.message,
+                source: 'Mermaid',
+            });
+        }
+        view.dispatch(setDiagnostics(view.state, diagnostics));
+    }, [error]);
 
     return <div ref={containerRef} className="h-full w-full overflow-hidden" />;
 }

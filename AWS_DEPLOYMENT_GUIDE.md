@@ -711,6 +711,9 @@ NEXT_PUBLIC_COGNITO_USER_POOL_ID=us-east-2_XXXXXXXXX
 NEXT_PUBLIC_COGNITO_CLIENT_ID=your_client_id_here
 NEXT_PUBLIC_COGNITO_REGION=us-east-2
 
+# Public share links (read-only; from `tofu output -raw appsync_public_api_key`)
+NEXT_PUBLIC_APPSYNC_API_KEY=da2-your_public_api_key
+
 # S3 (server-side uploads)
 AWS_REGION=us-east-2
 AWS_S3_BUCKET=your_bucket_name
