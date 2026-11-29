@@ -124,7 +124,11 @@ button:disabled {
 }
 
 /* Mermaid SVG fixes */
+/* The wrapper's width sets the zoom level; the SVG fills it. Mermaid adds an
+   inline max-width that would cap zooming, so it is overridden here. */
 #mermaid-preview svg {
-  max-width: 100%;
+  display: block;
+  width: 100% !important;
+  max-width: none !important;
   height: auto;
 }

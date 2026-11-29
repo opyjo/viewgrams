@@ -4,7 +4,8 @@ import React, { useEffect, useRef } from 'react';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection, placeholder as cmPlaceholder } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { markdown } from '@codemirror/lang-markdown';
+import { mermaidSupport } from '@/lib/codemirror-mermaid';
+import { parseMermaid } from '@/lib/mermaid-utils';
 
 interface MermaidCodeMirrorProps {
     value: string;
@@ -104,7 +105,7 @@ export default function MermaidCodeMirror({
                 lineNumbers(),
                 highlightActiveLine(),
                 drawSelection(),
-                markdown(),
+                mermaidSupport(parseMermaid),
                 lightTheme,
                 cmPlaceholder(placeholder),
                 EditorView.updateListener.of((update) => {

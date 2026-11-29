@@ -19,6 +19,10 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { saveVersion } from '@/lib/version-history';
+import { renderMermaid } from '@/lib/mermaid-utils';
+import { sanitizeSvg } from '@/lib/sanitize';
+import { svgPreviewForSave } from '@/lib/svg-utils';
+import { exportDiagram, type ExportType } from '@/lib/export';
 import { CREATE_DIAGRAM, UPDATE_DIAGRAM } from '@/graphql/mutations';
 import { GET_DIAGRAM } from '@/graphql/queries';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -29,7 +33,6 @@ export default function MermaidApp() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [projectId, setProjectId] = useState<string | null>(null);
-    const [renderedSvg, setRenderedSvg] = useState<string | null>(null);
     const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
     const debouncedCode = useDebounce(code, 500);
     const [saving, setSaving] = useState(false);
@@ -40,6 +43,8 @@ export default function MermaidApp() {
     const [mobileTab, setMobileTab] = useState<'code' | 'preview'>('code');
     const [draftBanner, setDraftBanner] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
+    // Synchronous guard: `saving` state lags a render, so a double trigger could create two diagrams.
+    const saveInFlightRef = useRef(false);
 
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -86,52 +91,13 @@ export default function MermaidApp() {
         clearDraft(activeDiagramId);
     };
 
-    const sanitizeFilename = (name: string) => {
-        return name.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '-') || 'diagram';
-    };
-
-    const handleExport = useCallback((type: 'svg' | 'png') => {
-        const svgElement = document.querySelector('#mermaid-preview svg') as HTMLElement;
-        if (!svgElement) return;
-
-        const filename = sanitizeFilename(title || 'diagram');
-
-        if (type === 'svg') {
-            const svgData = new XMLSerializer().serializeToString(svgElement);
-            const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement('a');
-            downloadLink.href = svgUrl;
-            downloadLink.download = `${filename}.svg`;
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            URL.revokeObjectURL(svgUrl);
-        } else {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            const data = new XMLSerializer().serializeToString(svgElement);
-            const img = new Image();
-            const blob = new Blob([data], { type: 'image/svg+xml' });
-            const url = URL.createObjectURL(blob);
-
-            img.onload = function () {
-                canvas.width = img.width * 2;
-                canvas.height = img.height * 2;
-                ctx?.scale(2, 2);
-                ctx?.drawImage(img, 0, 0);
-                URL.revokeObjectURL(url);
-                const pngUrl = canvas.toDataURL('image/png');
-                const downloadLink = document.createElement('a');
-                downloadLink.href = pngUrl;
-                downloadLink.download = `${filename}.png`;
-                document.body.appendChild(downloadLink);
-                downloadLink.click();
-                document.body.removeChild(downloadLink);
-            };
-            img.src = url;
+    const handleExport = useCallback(async (type: ExportType) => {
+        try {
+            await exportDiagram(code, title, type);
+        } catch (error) {
+            toast(error instanceof Error ? error.message : 'Export failed.', 'error');
         }
-    }, [title]);
+    }, [code, title, toast]);
 
     const handleSave = useCallback(async () => {
         setSaveError(null);
@@ -146,20 +112,26 @@ export default function MermaidApp() {
             return;
         }
 
-        if (!renderedSvg) {
-            setSaveError('Fix diagram errors before saving.');
-            return;
-        }
-
+        if (saveInFlightRef.current) return;
+        saveInFlightRef.current = true;
         setSaving(true);
 
         try {
+            // Render the exact code being saved. The preview is debounced, so its SVG
+            // can lag behind the editor and would save a mismatched thumbnail.
+            const { svg: freshSvg, error: renderError } = await renderMermaid(code);
+            if (renderError || !freshSvg) {
+                setSaveError('Fix diagram errors before saving.');
+                return;
+            }
+
+            const svgPreview = svgPreviewForSave(sanitizeSvg(freshSvg), code);
             const resolvedTitle = title.trim() || `Untitled Diagram ${new Date().toLocaleString()}`;
             const input = {
                 title: resolvedTitle,
                 description: description.trim() || null,
                 code,
-                svgPreview: renderedSvg,
+                svgPreview,
                 projectId: projectId || null,
             };
 
@@ -186,16 +158,19 @@ export default function MermaidApp() {
 
             setLastSavedCode(code);
             clearDraft(activeDiagramId);
-            toast('Diagram saved successfully!');
+            toast(svgPreview
+                ? 'Diagram saved successfully!'
+                : 'Diagram saved. It is too large for a thumbnail, so none will show on the Saved page.');
 
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to save diagram.';
             setSaveError(message);
             toast(message, 'error');
         } finally {
+            saveInFlightRef.current = false;
             setSaving(false);
         }
-    }, [session, code, renderedSvg, title, description, projectId, activeDiagramId, openAuth, updateDiagram, createDiagram, clearDraft, toast]);
+    }, [session, code, title, description, projectId, activeDiagramId, openAuth, updateDiagram, createDiagram, clearDraft, toast]);
 
     const handleView = () => {
         if (typeof window !== 'undefined') {
@@ -216,7 +191,6 @@ export default function MermaidApp() {
         setDescription('');
         setProjectId(null);
         setCode(defaultCode);
-        setRenderedSvg(null);
         setSaveError(null);
         setLastSavedCode(defaultCode);
         router.replace('/');
@@ -408,7 +382,6 @@ export default function MermaidApp() {
                         <PreviewPanel
                             code={debouncedCode}
                             className='flex-1 fade-up'
-                            onRendered={setRenderedSvg}
                             onView={handleView}
                         />
                     </div>
