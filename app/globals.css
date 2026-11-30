@@ -1,35 +1,141 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-body);
-  --font-display: var(--font-display);
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-sans: var(--font-body), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-:root {
-  --background: #0b0f1a;
-  --foreground: #e8ecf2;
-  --panel: #0f172a;
-  --panel-muted: #111827;
-  --border: #1f2a44;
-  --accent: #fbbf24;
-  --accent-strong: #f59e0b;
-  --accent-ink: #1f1300;
-  --sea: #06b6d4;
-  --smoke: #94a3b8;
-  --rose: #fb7185;
-  --mint: #34d399;
+/* ============================================================
+   VIEWGRAMS DESIGN SYSTEM — SWISS ARCHITECTURAL STUDIO
+   Light ("Drafting Paper") & Dark ("Warm Carbon")
+   ============================================================ */
+
+:root,
+[data-theme="light"] {
+  --bg-app: #f4f2ec;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-subtle: #edeae2;
+  --bg-inset: #f7f5f0;
+  --bg-canvas: #ece9e1;
+  --bg-hover: #f2f0ea;
+  --bg-active: #e8e5dc;
+
+  --border-subtle: #ece9e1;
+  --border-default: #e2dfd6;
+  --border-strong: #cbc7bc;
+
+  --text-primary: #171715;
+  --text-secondary: #57544c;
+  --text-muted: #8a867c;
+  --text-inverse: #ffffff;
+
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-soft: rgba(15, 118, 110, 0.09);
+  --accent-soft-hover: rgba(15, 118, 110, 0.15);
+  --accent-border: rgba(15, 118, 110, 0.25);
+
+  --ink-btn: #181816;
+  --ink-btn-hover: #2c2b27;
+  --ink-btn-fg: #faf9f6;
+
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.08);
+  --danger-border: rgba(220, 38, 38, 0.22);
+
+  --warning: #b45309;
+  --warning-soft: rgba(217, 119, 6, 0.1);
+  --warning-border: rgba(217, 119, 6, 0.26);
+
+  --success: #047857;
+  --success-soft: rgba(5, 150, 105, 0.1);
+
+  --shadow-xs: 0 1px 2px rgba(23, 23, 21, 0.04);
+  --shadow-sm: 0 1px 3px rgba(23, 23, 21, 0.06), 0 1px 2px -1px rgba(23, 23, 21, 0.04);
+  --shadow-md: 0 4px 14px -3px rgba(23, 23, 21, 0.08), 0 2px 6px -2px rgba(23, 23, 21, 0.04);
+  --shadow-lg: 0 16px 40px -10px rgba(23, 23, 21, 0.14), 0 4px 12px -4px rgba(23, 23, 21, 0.06);
+  --shadow-sheet: 0 2px 12px rgba(23, 23, 21, 0.05), 0 12px 32px -12px rgba(23, 23, 21, 0.1);
+
+  --paper-surface: #ffffff;
+  --scrollbar-thumb: #d4d0c5;
+  --scrollbar-thumb-hover: #b9b4a7;
+
+  color-scheme: light;
 }
 
+[data-theme="dark"] {
+  --bg-app: #111210;
+  --bg-surface: #181917;
+  --bg-surface-elevated: #1e201d;
+  --bg-subtle: #232521;
+  --bg-inset: #141513;
+  --bg-canvas: #0d0e0c;
+  --bg-hover: #242622;
+  --bg-active: #2c2f2a;
+
+  --border-subtle: #212320;
+  --border-default: #2b2d29;
+  --border-strong: #3c3f39;
+
+  --text-primary: #f2f1ec;
+  --text-secondary: #a5a298;
+  --text-muted: #706d65;
+  --text-inverse: #111210;
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-soft-hover: rgba(45, 212, 191, 0.18);
+  --accent-border: rgba(45, 212, 191, 0.28);
+
+  --ink-btn: #f2f1ec;
+  --ink-btn-hover: #ffffff;
+  --ink-btn-fg: #111210;
+
+  --danger: #f87171;
+  --danger-hover: #ef4444;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-border: rgba(248, 113, 113, 0.28);
+
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --warning-border: rgba(251, 191, 36, 0.28);
+
+  --success: #34d399;
+  --success-soft: rgba(52, 211, 153, 0.12);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 50px -12px rgba(0, 0, 0, 0.65);
+  --shadow-sheet: 0 4px 20px rgba(0, 0, 0, 0.45);
+
+  --paper-surface: #1b1c19;
+  --scrollbar-thumb: #353732;
+  --scrollbar-thumb-hover: #4c4f48;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
-  background:
-    radial-gradient(1200px 600px at 15% 10%, rgba(6, 182, 212, 0.18), transparent 60%),
-    radial-gradient(900px 480px at 85% -10%, rgba(251, 191, 36, 0.22), transparent 55%),
-    radial-gradient(900px 520px at 10% 80%, rgba(251, 113, 133, 0.18), transparent 55%),
-    linear-gradient(160deg, #0b0f1a 0%, #0a1222 40%, #0b0f1a 100%);
-  color: var(--foreground);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
   font-family: var(--font-sans);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--accent-soft-hover);
+  color: var(--text-primary);
 }
 
 button,
@@ -42,53 +148,66 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.aurora {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(600px 300px at 20% 20%, rgba(6, 182, 212, 0.18), transparent 60%),
-    radial-gradient(540px 340px at 80% 0%, rgba(251, 191, 36, 0.2), transparent 60%),
-    radial-gradient(420px 280px at 80% 80%, rgba(52, 211, 153, 0.16), transparent 60%);
-  filter: blur(12px);
-  animation: float-aurora 18s ease-in-out infinite;
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-.glass {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 30px 80px rgba(2, 6, 23, 0.5);
-  backdrop-filter: blur(16px);
+/* Studio Canvas Surface with Subtle Tonal Depth (no grid lines) */
+.studio-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    ellipse 85% 75% at 50% 45%,
+    rgba(255, 255, 255, 0.38) 0%,
+    transparent 75%
+  );
 }
 
-.card-sheen {
-  position: relative;
-  overflow: hidden;
+[data-theme="dark"] .studio-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(
+    ellipse 85% 75% at 50% 45%,
+    rgba(255, 255, 255, 0.035) 0%,
+    transparent 75%
+  );
 }
 
-.card-sheen::after {
-  content: '';
-  position: absolute;
-  inset: -40% 60% 60% -40%;
-  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.08), transparent);
-  transform: translateX(-60%);
-  opacity: 0;
-  transition: opacity 0.4s ease, transform 0.6s ease;
+/* Tactile Panel Surface */
+.studio-panel {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-sm);
 }
 
-.card-sheen:hover::after {
-  opacity: 1;
-  transform: translateX(60%);
+/* Keyboard Shortcut Tag */
+.kbd-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 5px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
 }
 
+/* Subtle Entrance Animation */
 .fade-up {
-  animation: fade-up 0.6s ease both;
+  animation: fade-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -96,18 +215,15 @@ button:disabled {
   }
 }
 
-@keyframes float-aurora {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(2%, -2%, 0);
-  }
+/* Refined Scrollbars */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
-  width: 4px;
+  width: 6px;
+  height: 6px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -115,16 +231,28 @@ button:disabled {
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #e2e8f0;
-  border-radius: 10px;
+  background: var(--scrollbar-thumb);
+  border-radius: 999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #cbd5e1;
+  background: var(--scrollbar-thumb-hover);
 }
 
-/* Mermaid SVG fixes */
-#mermaid-preview svg {
+/* Mermaid SVG Presentation */
+#mermaid-preview svg,
+.mermaid-svg-host svg {
   max-width: 100%;
   height: auto;
+  display: block;
+}
+
+/* CodeMirror overrides */
+.cm-editor {
+  height: 100%;
+  outline: none !important;
+}
+
+.cm-editor.cm-focused {
+  outline: none !important;
 }

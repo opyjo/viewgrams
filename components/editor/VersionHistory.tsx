@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { History, ChevronDown } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { History, ChevronDown, RotateCcw } from 'lucide-react';
 import { getVersions, type DiagramVersion } from '@/lib/version-history';
 
 interface VersionHistoryProps {
@@ -11,6 +11,17 @@ interface VersionHistoryProps {
 
 export default function VersionHistory({ diagramId, onRestore }: VersionHistoryProps) {
     const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (ref.current && !ref.current.contains(e.target as Node)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
 
     if (!diagramId) return null;
 
@@ -28,31 +39,55 @@ export default function VersionHistory({ diagramId, onRestore }: VersionHistoryP
     };
 
     return (
-        <div className="relative">
+        <div ref={ref} className="relative">
             <button
-                onClick={() => setOpen(!open)}
-                className="flex items-center gap-1.5 px-3 py-2 text-slate-200 hover:bg-white/10 rounded-full transition-all text-sm font-medium"
+                type="button"
+                onClick={() => setOpen((prev) => !prev)}
+                className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors text-xs font-medium"
                 title="Version history"
+                aria-expanded={open}
             >
-                <History size={16} />
-                <span className="hidden sm:inline">History</span>
-                <ChevronDown size={12} />
+                <History size={14} />
+                <span className="hidden lg:inline">History</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                    {versions.length}
+                </span>
+                <ChevronDown size={12} className="text-[var(--text-muted)]" />
             </button>
             {open && (
-                <div className="absolute top-full right-0 mt-1 w-64 max-h-64 overflow-y-auto bg-white rounded-xl border border-slate-200 shadow-lg z-50">
-                    <div className="p-2 border-b border-slate-100">
-                        <p className="text-xs font-semibold text-slate-500 px-2">Previous Versions</p>
+                <div className="absolute top-full right-0 mt-1.5 w-68 max-h-72 overflow-y-auto custom-scrollbar rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface-elevated)] shadow-[var(--shadow-lg)] p-1.5 z-50 fade-up">
+                    <div className="px-2.5 py-1.5 border-b border-[var(--border-subtle)] mb-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                            Saved Snapshots
+                        </p>
                     </div>
-                    {versions.slice().reverse().map((v: DiagramVersion, i: number) => (
-                        <button
-                            key={`${v.timestamp}-${i}`}
-                            onClick={() => { onRestore(v.code); setOpen(false); }}
-                            className="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-0"
-                        >
-                            <p className="font-medium truncate">{v.title || 'Untitled'}</p>
-                            <p className="text-xs text-slate-400">{formatTime(v.timestamp)}</p>
-                        </button>
-                    ))}
+                    {versions
+                        .slice()
+                        .reverse()
+                        .map((v: DiagramVersion, i: number) => (
+                            <button
+                                key={`${v.timestamp}-${i}`}
+                                type="button"
+                                onClick={() => {
+                                    onRestore(v.code);
+                                    setOpen(false);
+                                }}
+                                className="group w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left hover:bg-[var(--bg-hover)] transition-colors"
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                                        {v.title || 'Untitled diagram'}
+                                    </p>
+                                    <p className="text-[11px] text-[var(--text-muted)] font-mono">
+                                        {formatTime(v.timestamp)}
+                                    </p>
+                                </div>
+                                <span className="opacity-0 group-hover:opacity-100 inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)] transition-opacity shrink-0">
+                                    <RotateCcw size={11} />
+                                    Restore
+                                </span>
+                            </button>
+                        ))}
                 </div>
             )}
         </div>

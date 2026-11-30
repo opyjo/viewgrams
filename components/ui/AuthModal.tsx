@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Modal from './Modal';
 import { confirmSignUp, signIn, signUp, type AuthSession } from '@/lib/auth';
+import { Loader2, Mail, Lock, KeyRound, AlertCircle } from 'lucide-react';
 
 export type AuthMode = 'signIn' | 'signUp' | 'confirm';
 
@@ -88,102 +89,160 @@ export default function AuthModal({ open, onClose, onAuthSuccess, initialMode = 
         }
     };
 
-    const getTitle = () => {
+    const getHeaderCopy = () => {
         switch (mode) {
             case 'signIn':
-                return 'Sign in';
+                return {
+                    title: 'Welcome back',
+                    subtitle: 'Sign in to sync diagrams and projects to the cloud.',
+                };
             case 'signUp':
-                return 'Create account';
+                return {
+                    title: 'Create your studio account',
+                    subtitle: 'Organize diagrams into projects and access them anywhere.',
+                };
             case 'confirm':
-                return 'Confirm sign up';
+                return {
+                    title: 'Verify your email',
+                    subtitle: `Enter the verification code sent to ${email || 'your email'}.`,
+                };
         }
     };
 
+    const { title, subtitle } = getHeaderCopy();
+
     return (
-        <Modal open={open} onClose={handleClose} title={getTitle()}>
+        <Modal open={open} onClose={handleClose} title={title} subtitle={subtitle}>
+            {mode !== 'confirm' && (
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--bg-subtle)] mb-5">
+                    <button
+                        type="button"
+                        onClick={() => handleModeSwitch('signIn')}
+                        className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                            mode === 'signIn'
+                                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                    >
+                        Sign in
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleModeSwitch('signUp')}
+                        className={`py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                            mode === 'signUp'
+                                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                    >
+                        Create account
+                    </button>
+                </div>
+            )}
+
             {error && (
-                <div className='mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600'>
-                    {error}
+                <div className="mb-4 flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-xs text-[var(--danger)]">
+                    <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                    <span>{error}</span>
                 </div>
             )}
 
             {mode !== 'confirm' && (
-                <form onSubmit={mode === 'signIn' ? handleSignIn : handleSignUp} className='space-y-3'>
+                <form onSubmit={mode === 'signIn' ? handleSignIn : handleSignUp} className="space-y-4">
                     <div>
-                        <label className='text-[10px] uppercase tracking-[0.3em] text-slate-500'>Email</label>
-                        <input
-                            type='email'
-                            required
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className='mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent'
-                            placeholder='you@example.com'
-                        />
+                        <label
+                            htmlFor="auth-email"
+                            className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] mb-1.5"
+                        >
+                            Email
+                        </label>
+                        <div className="relative">
+                            <Mail
+                                size={15}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                            />
+                            <input
+                                id="auth-email"
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] pl-9 pr-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] transition-colors"
+                                placeholder="name@company.com"
+                            />
+                        </div>
                     </div>
                     <div>
-                        <label className='text-[10px] uppercase tracking-[0.3em] text-slate-500'>Password</label>
-                        <input
-                            type='password'
-                            required
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            className='mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent'
-                            placeholder='********'
-                        />
+                        <label
+                            htmlFor="auth-password"
+                            className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] mb-1.5"
+                        >
+                            Password
+                        </label>
+                        <div className="relative">
+                            <Lock
+                                size={15}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                            />
+                            <input
+                                id="auth-password"
+                                type="password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] pl-9 pr-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] transition-colors"
+                                placeholder="Enter password"
+                            />
+                        </div>
                     </div>
                     <button
-                        type='submit'
+                        type="submit"
                         disabled={loading}
-                        className='w-full rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white transition-all hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60'
+                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[var(--ink-btn)] hover:bg-[var(--ink-btn-hover)] text-[var(--ink-btn-fg)] py-2.5 text-sm font-semibold transition-all disabled:opacity-60"
                     >
+                        {loading && <Loader2 size={15} className="animate-spin" />}
                         {loading ? 'Working...' : mode === 'signIn' ? 'Sign in' : 'Create account'}
                     </button>
-                    <div className='text-center text-xs text-slate-500'>
-                        {mode === 'signIn' ? (
-                            <button
-                                type='button'
-                                onClick={() => handleModeSwitch('signUp')}
-                                className='text-blue-600 hover:text-blue-500'
-                            >
-                                Need an account? Sign up
-                            </button>
-                        ) : (
-                            <button
-                                type='button'
-                                onClick={() => handleModeSwitch('signIn')}
-                                className='text-blue-600 hover:text-blue-500'
-                            >
-                                Have an account? Sign in
-                            </button>
-                        )}
-                    </div>
                 </form>
             )}
 
             {mode === 'confirm' && (
-                <form onSubmit={handleConfirm} className='space-y-3'>
+                <form onSubmit={handleConfirm} className="space-y-4">
                     <div>
-                        <label className='text-[10px] uppercase tracking-[0.3em] text-slate-500'>Confirmation code</label>
-                        <input
-                            type='text'
-                            required
-                            value={confirmCode}
-                            onChange={(e) => setConfirmCode(e.target.value)}
-                            className='mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent'
-                            placeholder='123456'
-                        />
+                        <label
+                            htmlFor="auth-confirm-code"
+                            className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)] mb-1.5"
+                        >
+                            Verification code
+                        </label>
+                        <div className="relative">
+                            <KeyRound
+                                size={15}
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                            />
+                            <input
+                                id="auth-confirm-code"
+                                type="text"
+                                required
+                                value={confirmCode}
+                                onChange={(e) => setConfirmCode(e.target.value)}
+                                className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] pl-9 pr-3 py-2.5 text-sm font-mono tracking-widest text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-surface)] transition-colors"
+                                placeholder="123456"
+                            />
+                        </div>
                     </div>
                     <button
-                        type='submit'
+                        type="submit"
                         disabled={loading}
-                        className='w-full rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white transition-all hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60'
+                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[var(--ink-btn)] hover:bg-[var(--ink-btn-hover)] text-[var(--ink-btn-fg)] py-2.5 text-sm font-semibold transition-all disabled:opacity-60"
                     >
-                        {loading ? 'Working...' : 'Confirm'}
+                        {loading && <Loader2 size={15} className="animate-spin" />}
+                        {loading ? 'Confirming...' : 'Confirm email'}
                     </button>
                     <button
-                        type='button'
+                        type="button"
                         onClick={() => handleModeSwitch('signIn')}
-                        className='text-center text-xs text-blue-600 hover:text-blue-500 w-full'
+                        className="w-full text-center text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                     >
                         Back to sign in
                     </button>

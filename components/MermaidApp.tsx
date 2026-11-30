@@ -9,9 +9,9 @@ import PreviewPanel from '@/components/editor/PreviewPanel';
 import ResizeHandle from '@/components/editor/ResizeHandle';
 import ExampleSelector from '@/components/ui/ExampleSelector';
 import QuickProjectCreate from '@/components/ui/QuickProjectCreate';
-import VersionHistory from '@/components/editor/VersionHistory';
 import AuthModal from '@/components/ui/AuthModal';
 import { defaultCode } from '@/lib/examples';
+import type { MermaidTheme } from '@/lib/mermaid-utils';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/components/ui/Toast';
@@ -21,7 +21,15 @@ import { useAutoSave } from '@/hooks/useAutoSave';
 import { saveVersion } from '@/lib/version-history';
 import { CREATE_DIAGRAM, UPDATE_DIAGRAM } from '@/graphql/mutations';
 import { GET_DIAGRAM } from '@/graphql/queries';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+    AlertCircle,
+    BookOpen,
+    Code2,
+    Eye,
+    PanelLeftClose,
+    PanelLeftOpen,
+    RotateCcw,
+} from 'lucide-react';
 import type { Diagram, CreateDiagramInput, CreateDiagramResult, GetDiagramResult } from '@/types/diagram';
 
 export default function MermaidApp() {
@@ -31,11 +39,12 @@ export default function MermaidApp() {
     const [projectId, setProjectId] = useState<string | null>(null);
     const [renderedSvg, setRenderedSvg] = useState<string | null>(null);
     const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
-    const debouncedCode = useDebounce(code, 500);
+    const [diagramTheme, setDiagramTheme] = useState<MermaidTheme | undefined>(undefined);
+    const debouncedCode = useDebounce(code, 350);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [lastSavedCode, setLastSavedCode] = useState(defaultCode);
-    const [editorWidth, setEditorWidth] = useState(42); // percentage
+    const [editorWidth, setEditorWidth] = useState(44); // desktop percentage
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [mobileTab, setMobileTab] = useState<'code' | 'preview'>('code');
     const [draftBanner, setDraftBanner] = useState(false);
@@ -62,7 +71,7 @@ export default function MermaidApp() {
 
     // Load draft on mount
     useEffect(() => {
-        if (diagramParam) return; // will load from server
+        if (diagramParam) return;
         const draft = loadDraft();
         if (draft && draft.code !== defaultCode && Date.now() - draft.timestamp < 86400000) {
             setDraftBanner(true);
@@ -79,6 +88,7 @@ export default function MermaidApp() {
             setProjectId(draft.projectId);
         }
         setDraftBanner(false);
+        toast('Draft restored', 'info');
     };
 
     const dismissDraft = () => {
@@ -90,48 +100,87 @@ export default function MermaidApp() {
         return name.replace(/[^a-zA-Z0-9_\-\s]/g, '').trim().replace(/\s+/g, '-') || 'diagram';
     };
 
-    const handleExport = useCallback((type: 'svg' | 'png') => {
-        const svgElement = document.querySelector('#mermaid-preview svg') as HTMLElement;
-        if (!svgElement) return;
+    const handleExport = useCallback(
+        (type: 'svg' | 'png') => {
+            const svgElement = document.querySelector('#mermaid-preview svg') as SVGSVGElement | null;
+            if (!svgElement) {
+                toast('Render a valid diagram before exporting', 'error');
+                return;
+            }
 
-        const filename = sanitizeFilename(title || 'diagram');
+            const filename = sanitizeFilename(title || 'diagram');
 
-        if (type === 'svg') {
-            const svgData = new XMLSerializer().serializeToString(svgElement);
-            const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-            const svgUrl = URL.createObjectURL(svgBlob);
-            const downloadLink = document.createElement('a');
-            downloadLink.href = svgUrl;
-            downloadLink.download = `${filename}.svg`;
-            document.body.appendChild(downloadLink);
-            downloadLink.click();
-            document.body.removeChild(downloadLink);
-            URL.revokeObjectURL(svgUrl);
-        } else {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            const data = new XMLSerializer().serializeToString(svgElement);
-            const img = new Image();
-            const blob = new Blob([data], { type: 'image/svg+xml' });
-            const url = URL.createObjectURL(blob);
-
-            img.onload = function () {
-                canvas.width = img.width * 2;
-                canvas.height = img.height * 2;
-                ctx?.scale(2, 2);
-                ctx?.drawImage(img, 0, 0);
-                URL.revokeObjectURL(url);
-                const pngUrl = canvas.toDataURL('image/png');
+            if (type === 'svg') {
+                const svgData = new XMLSerializer().serializeToString(svgElement);
+                const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+                const svgUrl = URL.createObjectURL(svgBlob);
                 const downloadLink = document.createElement('a');
-                downloadLink.href = pngUrl;
-                downloadLink.download = `${filename}.png`;
+                downloadLink.href = svgUrl;
+                downloadLink.download = `${filename}.svg`;
                 document.body.appendChild(downloadLink);
                 downloadLink.click();
                 document.body.removeChild(downloadLink);
-            };
-            img.src = url;
+                URL.revokeObjectURL(svgUrl);
+                toast(`Exported ${filename}.svg`);
+            } else {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const data = new XMLSerializer().serializeToString(svgElement);
+                const img = new Image();
+                const blob = new Blob([data], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+
+                img.onload = function () {
+                    const pad = 24;
+                    const scale = 2;
+                    const width = (img.width || 800) + pad * 2;
+                    const height = (img.height || 600) + pad * 2;
+                    canvas.width = width * scale;
+                    canvas.height = height * scale;
+                    if (ctx) {
+                        ctx.scale(scale, scale);
+                        ctx.fillStyle = diagramTheme === 'dark' ? '#171816' : '#ffffff';
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, pad, pad);
+                    }
+                    URL.revokeObjectURL(url);
+                    const pngUrl = canvas.toDataURL('image/png');
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = pngUrl;
+                    downloadLink.download = `${filename}.png`;
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    document.body.removeChild(downloadLink);
+                    toast(`Exported ${filename}.png`);
+                };
+                img.src = url;
+            }
+        },
+        [title, diagramTheme, toast]
+    );
+
+    const handleCopySvg = useCallback(async () => {
+        if (!renderedSvg) {
+            toast('No rendered SVG to copy', 'error');
+            return;
         }
-    }, [title]);
+        try {
+            await navigator.clipboard.writeText(renderedSvg);
+            toast('SVG markup copied to clipboard');
+        } catch {
+            toast('Unable to copy to clipboard', 'error');
+        }
+    }, [renderedSvg, toast]);
+
+    const handleCopyCode = useCallback(async () => {
+        if (!code.trim()) return;
+        try {
+            await navigator.clipboard.writeText(code);
+            toast('Mermaid code copied to clipboard');
+        } catch {
+            toast('Unable to copy to clipboard', 'error');
+        }
+    }, [code, toast]);
 
     const handleSave = useCallback(async () => {
         setSaveError(null);
@@ -147,7 +196,7 @@ export default function MermaidApp() {
         }
 
         if (!renderedSvg) {
-            setSaveError('Fix diagram errors before saving.');
+            setSaveError('Fix diagram syntax errors before saving.');
             return;
         }
 
@@ -186,8 +235,7 @@ export default function MermaidApp() {
 
             setLastSavedCode(code);
             clearDraft(activeDiagramId);
-            toast('Diagram saved successfully!');
-
+            toast('Diagram saved');
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Failed to save diagram.';
             setSaveError(message);
@@ -199,9 +247,12 @@ export default function MermaidApp() {
 
     const handleView = () => {
         if (typeof window !== 'undefined') {
-            const resolvedTitle = title.trim() || `Untitled Diagram ${new Date().toLocaleString()}`;
+            const resolvedTitle = title.trim() || 'Untitled Diagram';
             sessionStorage.setItem('preview:code', code);
             sessionStorage.setItem('preview:title', resolvedTitle);
+            if (diagramTheme) {
+                sessionStorage.setItem('preview:theme', diagramTheme);
+            }
         }
         if (activeDiagramId) {
             router.push(`/preview?diagram=${activeDiagramId}`);
@@ -227,25 +278,28 @@ export default function MermaidApp() {
         setTitle(title ? `${title} (copy)` : '');
         setLastSavedCode('');
         router.replace('/');
-        toast('Diagram duplicated - save to create a new copy');
+        toast('Diagram duplicated — save to store the new copy', 'info');
     }, [title, router, toast]);
 
-    const handleSelectDiagram = useCallback(async (id: string) => {
-        if (!session) return;
-        try {
-            const result = await fetchDiagram({ variables: { id } });
-            const diagram: Diagram | null = result.data?.getDiagram || null;
-            if (!diagram) return;
-            setActiveDiagramId(diagram.id);
-            setTitle(diagram.title || '');
-            setDescription(diagram.description || '');
-            setProjectId(diagram.projectId || null);
-            setCode(diagram.code || '');
-            setLastSavedCode(diagram.code || '');
-        } catch (error) {
-            console.error(error);
-        }
-    }, [session, fetchDiagram]);
+    const handleSelectDiagram = useCallback(
+        async (id: string) => {
+            if (!session) return;
+            try {
+                const result = await fetchDiagram({ variables: { id } });
+                const diagram: Diagram | null = result.data?.getDiagram || null;
+                if (!diagram) return;
+                setActiveDiagramId(diagram.id);
+                setTitle(diagram.title || '');
+                setDescription(diagram.description || '');
+                setProjectId(diagram.projectId || null);
+                setCode(diagram.code || '');
+                setLastSavedCode(diagram.code || '');
+            } catch (error) {
+                console.error(error);
+            }
+        },
+        [session, fetchDiagram]
+    );
 
     useEffect(() => {
         if (!diagramParam) return;
@@ -271,13 +325,30 @@ export default function MermaidApp() {
     const handleResize = useCallback((deltaX: number) => {
         if (!containerRef.current) return;
         const containerWidth = containerRef.current.getBoundingClientRect().width;
+        if (containerWidth <= 0) return;
         const deltaPercent = (deltaX / containerWidth) * 100;
-        setEditorWidth((prev) => Math.min(70, Math.max(25, prev + deltaPercent)));
+        setEditorWidth((prev) => Math.min(68, Math.max(26, prev + deltaPercent)));
+    }, []);
+
+    const handleResetSplit = useCallback(() => {
+        setEditorWidth(44);
     }, []);
 
     const handleRestoreVersion = (versionCode: string) => {
         setCode(versionCode);
-        toast('Version restored');
+        toast('Snapshot restored', 'info');
+    };
+
+    const handleSelectTemplate = (templateCode: string, templateTitle?: string) => {
+        setCode(templateCode);
+        if (!activeDiagramId && !title.trim() && templateTitle) {
+            setTitle(templateTitle);
+        }
+    };
+
+    const handleInsertSnippet = (snippet: string) => {
+        setCode((prev) => `${prev.trimEnd()}\n${snippet.trimStart()}`);
+        toast('Snippet appended', 'info');
     };
 
     useKeyboardShortcuts({
@@ -287,11 +358,17 @@ export default function MermaidApp() {
     });
 
     return (
-        <div className='relative flex flex-col h-screen overflow-hidden bg-slate-50'>
-            <div className='aurora' />
+        <div className="relative flex flex-col h-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
+            <h1 className="sr-only">Viewgrams Mermaid Diagram Studio</h1>
+
             <Header
+                title={title}
+                onTitleChange={setTitle}
+                isDirty={isDirty}
                 onSave={handleSave}
                 onExport={handleExport}
+                onCopySvg={handleCopySvg}
+                onCopyCode={handleCopyCode}
                 onNew={handleNew}
                 onView={handleView}
                 onSignOut={handleSignOutClick}
@@ -300,89 +377,157 @@ export default function MermaidApp() {
                 userEmail={session?.email || null}
                 status={session ? 'connected' : 'offline'}
                 saveDisabled={saving}
-                activePage='editor'
+                activePage="editor"
                 onDuplicate={activeDiagramId ? handleDuplicate : undefined}
                 diagramId={activeDiagramId}
                 onRestoreVersion={handleRestoreVersion}
             />
 
-            {/* Draft restore banner */}
+            {/* Unsaved Local Draft Banner */}
             {draftBanner && (
-                <div className="px-6 py-2 bg-blue-50 border-b border-blue-200 flex items-center gap-3 text-sm">
-                    <span className="text-blue-700">Unsaved draft found from your last session.</span>
-                    <button onClick={restoreDraft} className="text-blue-600 font-semibold hover:text-blue-500">Restore</button>
-                    <button onClick={dismissDraft} className="text-slate-500 hover:text-slate-700">Dismiss</button>
+                <div className="px-4 md:px-5 py-2 bg-[var(--warning-soft)] border-b border-[var(--warning-border)] flex items-center justify-between gap-3 text-xs shrink-0">
+                    <div className="flex items-center gap-2 text-[var(--warning)] font-medium">
+                        <RotateCcw size={13} className="shrink-0" />
+                        <span>Unsaved draft recovered from your previous session.</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            onClick={restoreDraft}
+                            className="px-2.5 py-1 rounded-md bg-[var(--ink-btn)] text-[var(--ink-btn-fg)] font-semibold hover:bg-[var(--ink-btn-hover)] transition-colors"
+                        >
+                            Restore
+                        </button>
+                        <button
+                            type="button"
+                            onClick={dismissDraft}
+                            className="px-2 py-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                        >
+                            Dismiss
+                        </button>
+                    </div>
                 </div>
             )}
 
-            {/* Mobile tab bar */}
-            <div className="md:hidden flex border-b border-slate-200 bg-white">
-                <button
-                    onClick={() => setMobileTab('code')}
-                    className={`flex-1 py-3 text-sm font-semibold text-center transition-colors ${mobileTab === 'code' ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}
-                >
-                    Code
-                </button>
-                <button
-                    onClick={() => setMobileTab('preview')}
-                    className={`flex-1 py-3 text-sm font-semibold text-center transition-colors ${mobileTab === 'preview' ? 'text-slate-900 border-b-2 border-slate-900' : 'text-slate-400'}`}
-                >
-                    Preview
-                </button>
+            {/* Mobile Tab Switcher */}
+            <div className="md:hidden px-3 pt-2.5 pb-1 bg-[var(--bg-app)] shrink-0">
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-[var(--bg-subtle)]">
+                    <button
+                        type="button"
+                        onClick={() => setMobileTab('code')}
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                            mobileTab === 'code'
+                                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]'
+                                : 'text-[var(--text-secondary)]'
+                        }`}
+                    >
+                        <Code2 size={14} />
+                        <span>Source</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setMobileTab('preview')}
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                            mobileTab === 'preview'
+                                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]'
+                                : 'text-[var(--text-secondary)]'
+                        }`}
+                    >
+                        <Eye size={14} />
+                        <span>Canvas</span>
+                    </button>
+                </div>
             </div>
 
-            <main className='flex flex-1 overflow-hidden px-4 md:px-6 py-4 md:py-6'>
-                {/* Sidebar - hidden on mobile */}
-                <div className={`hidden md:flex transition-all duration-300 ${sidebarCollapsed ? 'w-12' : 'w-72'} shrink-0`}>
+            {/* Main Studio Workspace */}
+            <main className="flex flex-1 overflow-hidden p-3 md:p-3.5 gap-3">
+                {/* Left Collapsible Templates & Snippets Rail (Desktop) */}
+                <aside
+                    aria-label="Templates and snippets"
+                    className={`hidden md:flex shrink-0 transition-[width] duration-200 ease-out ${
+                        sidebarCollapsed ? 'w-11' : 'w-60'
+                    }`}
+                >
                     {sidebarCollapsed ? (
-                        <button
-                            onClick={() => setSidebarCollapsed(false)}
-                            className="w-12 h-full flex items-center justify-center border border-slate-200 rounded-2xl bg-white/50 hover:bg-white transition-colors"
-                            title="Expand sidebar"
-                        >
-                            <ChevronRight size={16} className="text-slate-400" />
-                        </button>
+                        <div className="w-full h-full rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-sm)] flex flex-col items-center py-3 gap-2">
+                            <button
+                                id="sidebar-expand-btn"
+                                type="button"
+                                onClick={() => setSidebarCollapsed(false)}
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                                title="Expand templates panel"
+                                aria-label="Expand templates panel"
+                            >
+                                <PanelLeftOpen size={16} />
+                            </button>
+                            <div className="w-5 h-px bg-[var(--border-subtle)]" />
+                            <button
+                                type="button"
+                                onClick={() => setSidebarCollapsed(false)}
+                                className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors"
+                                title="Browse templates"
+                                aria-label="Browse templates"
+                            >
+                                <BookOpen size={15} />
+                            </button>
+                        </div>
                     ) : (
-                        <div className='w-full bg-gradient-to-b from-slate-50 to-blue-50/30 border border-slate-200 rounded-2xl flex flex-col shadow-lg'>
-                            <div className="flex items-center justify-between px-3 pt-3">
+                        <div className="w-full h-full rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[var(--shadow-sm)] flex flex-col overflow-hidden">
+                            <div className="h-11 px-3.5 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0">
+                                <div className="flex items-center gap-2">
+                                    <BookOpen size={14} className="text-[var(--accent)]" />
+                                    <span className="text-xs font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                                        Starter Kit
+                                    </span>
+                                </div>
                                 <button
+                                    id="sidebar-collapse-btn"
+                                    type="button"
                                     onClick={() => setSidebarCollapsed(true)}
-                                    className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 transition-colors"
-                                    title="Collapse sidebar"
+                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+                                    title="Collapse panel"
+                                    aria-label="Collapse panel"
                                 >
-                                    <ChevronLeft size={14} />
+                                    <PanelLeftClose size={15} />
                                 </button>
                             </div>
+
                             {session && (
-                                <div className='p-3 border-b border-slate-200 bg-white/40'>
-                                    <p className='text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2'>Quick Create</p>
+                                <div className="p-3 border-b border-[var(--border-subtle)] shrink-0">
                                     <QuickProjectCreate />
                                 </div>
                             )}
-                            <div className='p-3 border-b border-slate-200'>
-                                <p className='text-[10px] font-semibold text-slate-500 uppercase tracking-wider'>Templates</p>
-                                <p className='text-[10px] text-slate-400 mt-0.5'>Pick a starting point</p>
+
+                            <div className="flex-1 overflow-y-auto custom-scrollbar p-3">
+                                <ExampleSelector
+                                    onSelect={handleSelectTemplate}
+                                    onInsertSnippet={handleInsertSnippet}
+                                />
                             </div>
-                            <div className='flex-1 overflow-y-auto p-3 custom-scrollbar'>
-                                <ExampleSelector onSelect={setCode} />
-                            </div>
-                            <div className='p-3 border-t border-slate-200 bg-white/40'>
-                                {saveError ? (
-                                    <div className='rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[10px] text-red-700'>{saveError}</div>
-                                ) : (
-                                    <div className='text-[10px] text-slate-400'>View saved diagrams on the Saved page.</div>
-                                )}
-                            </div>
+
+                            {saveError && (
+                                <div className="p-3 border-t border-[var(--border-subtle)] shrink-0">
+                                    <div className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-2.5 py-2 text-[11px] text-[var(--danger)]">
+                                        <AlertCircle size={13} className="shrink-0 mt-0.5" />
+                                        <span>{saveError}</span>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
-                </div>
+                </aside>
 
-                {/* Editor + Preview */}
-                <div ref={containerRef} className='flex-1 flex overflow-hidden gap-4 md:gap-0 md:pl-4'>
-                    {/* Desktop: side-by-side with resize. Mobile: tab-based */}
+                {/* Split Editor + Interactive Preview Canvas */}
+                <div
+                    ref={containerRef}
+                    className="flex-1 flex overflow-hidden min-w-0"
+                    style={{ '--editor-w': `${editorWidth}%` } as React.CSSProperties}
+                >
+                    {/* Source Code Pane */}
                     <div
-                        className={`md:flex md:overflow-hidden ${mobileTab === 'code' ? 'flex flex-1' : 'hidden'} md:!flex`}
-                        style={{ width: `${editorWidth}%`, flexShrink: 0 }}
+                        className={`overflow-hidden min-w-0 ${
+                            mobileTab === 'code' ? 'flex flex-1' : 'hidden'
+                        } md:flex md:flex-none md:w-[var(--editor-w)]`}
                     >
                         <CodeEditor
                             value={code}
@@ -396,30 +541,36 @@ export default function MermaidApp() {
                             onSave={handleSave}
                             onExport={() => handleExport('svg')}
                             onNew={handleNew}
-                            className='w-full fade-up'
+                            canPickProject={Boolean(session)}
+                            isDirty={isDirty}
+                            className="w-full"
                         />
                     </div>
 
+                    {/* Draggable Split Handle (Desktop) */}
                     <div className="hidden md:flex">
-                        <ResizeHandle onResize={handleResize} />
+                        <ResizeHandle onResize={handleResize} onReset={handleResetSplit} />
                     </div>
 
-                    <div className={`md:flex md:flex-1 ${mobileTab === 'preview' ? 'flex flex-1' : 'hidden'} md:!flex`}>
+                    {/* Live Preview Canvas */}
+                    <div
+                        className={`overflow-hidden min-w-0 ${
+                            mobileTab === 'preview' ? 'flex flex-1' : 'hidden'
+                        } md:flex md:flex-1`}
+                    >
                         <PreviewPanel
                             code={debouncedCode}
-                            className='flex-1 fade-up'
+                            className="flex-1"
                             onRendered={setRenderedSvg}
                             onView={handleView}
+                            diagramTheme={diagramTheme}
+                            onDiagramThemeChange={setDiagramTheme}
                         />
                     </div>
                 </div>
             </main>
 
-            <AuthModal
-                open={authOpen}
-                onClose={closeAuth}
-                onAuthSuccess={handleAuthSuccess}
-            />
+            <AuthModal open={authOpen} onClose={closeAuth} onAuthSuccess={handleAuthSuccess} />
         </div>
     );
 }
