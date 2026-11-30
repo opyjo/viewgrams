@@ -11,6 +11,7 @@ import ExampleSelector from '@/components/ui/ExampleSelector';
 import QuickProjectCreate from '@/components/ui/QuickProjectCreate';
 import VersionHistory from '@/components/editor/VersionHistory';
 import AuthModal from '@/components/ui/AuthModal';
+import ShareDialog from '@/components/ui/ShareDialog';
 import { defaultCode } from '@/lib/examples';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useAuth } from '@/hooks/useAuth';
@@ -24,10 +25,10 @@ import { sanitizeSvg } from '@/lib/sanitize';
 import { svgPreviewForSave } from '@/lib/svg-utils';
 import { runExportAction, thumbnailForCode, type ExportAction } from '@/lib/export';
 import { getThemeFromCode, setThemeInCode, type ThemeId } from '@/lib/mermaid-theme';
-import { CREATE_DIAGRAM, UPDATE_DIAGRAM } from '@/graphql/mutations';
+import { CREATE_DIAGRAM, SHARE_DIAGRAM, UNSHARE_DIAGRAM, UPDATE_DIAGRAM } from '@/graphql/mutations';
 import { GET_DIAGRAM } from '@/graphql/queries';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Diagram, CreateDiagramInput, CreateDiagramResult, GetDiagramResult } from '@/types/diagram';
+import type { Diagram, CreateDiagramInput, CreateDiagramResult, GetDiagramResult, ShareDiagramResult, UnshareDiagramResult } from '@/types/diagram';
 
 export default function MermaidApp() {
     const [code, setCode] = useState(defaultCode);
@@ -35,6 +36,9 @@ export default function MermaidApp() {
     const [description, setDescription] = useState('');
     const [projectId, setProjectId] = useState<string | null>(null);
     const [activeDiagramId, setActiveDiagramId] = useState<string | null>(null);
+    const [shareId, setShareId] = useState<string | null>(null);
+    const [shareOpen, setShareOpen] = useState(false);
+    const [shareBusy, setShareBusy] = useState<'enable' | 'reset' | 'disable' | null>(null);
     const debouncedCode = useDebounce(code, 500);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
@@ -60,6 +64,8 @@ export default function MermaidApp() {
 
     const [createDiagram] = useMutation<CreateDiagramResult, { input: CreateDiagramInput }>(CREATE_DIAGRAM);
     const [updateDiagram] = useMutation(UPDATE_DIAGRAM);
+    const [shareDiagram] = useMutation<ShareDiagramResult, { id: string; reset?: boolean }>(SHARE_DIAGRAM);
+    const [unshareDiagram] = useMutation<UnshareDiagramResult, { id: string }>(UNSHARE_DIAGRAM);
 
     const isDirty = code !== lastSavedCode;
     useUnsavedChanges(isDirty);
@@ -188,8 +194,38 @@ export default function MermaidApp() {
         }
     };
 
+    const runShareAction = useCallback(async (kind: 'enable' | 'reset' | 'disable') => {
+        if (!activeDiagramId || shareBusy) return;
+        setShareBusy(kind);
+        try {
+            if (kind === 'disable') {
+                await unshareDiagram({ variables: { id: activeDiagramId } });
+                setShareId(null);
+                toast('Link turned off. It no longer works.');
+            } else {
+                const result = await shareDiagram({ variables: { id: activeDiagramId, reset: kind === 'reset' } });
+                const nextId = result.data?.shareDiagram?.shareId ?? null;
+                if (!nextId) throw new Error('Could not create a share link.');
+                setShareId(nextId);
+                if (kind === 'reset') toast('New link created. The old link no longer works.');
+            }
+        } catch (error) {
+            toast(error instanceof Error ? error.message : 'Sharing failed.', 'error');
+        } finally {
+            setShareBusy(null);
+        }
+    }, [activeDiagramId, shareBusy, shareDiagram, unshareDiagram, toast]);
+
+    const handleCopyShareLink = useCallback((url: string) => {
+        navigator.clipboard?.writeText(url).then(
+            () => toast('Link copied'),
+            () => toast('Could not copy. Select the link and copy it instead.', 'error'),
+        );
+    }, [toast]);
+
     const handleNew = useCallback(() => {
         setActiveDiagramId(null);
+        setShareId(null);
         setTitle('');
         setDescription('');
         setProjectId(null);
@@ -201,6 +237,7 @@ export default function MermaidApp() {
 
     const handleDuplicate = useCallback(() => {
         setActiveDiagramId(null);
+        setShareId(null);
         setTitle(title ? `${title} (copy)` : '');
         setLastSavedCode('');
         router.replace('/');
@@ -214,6 +251,7 @@ export default function MermaidApp() {
             const diagram: Diagram | null = result.data?.getDiagram || null;
             if (!diagram) return;
             setActiveDiagramId(diagram.id);
+            setShareId(diagram.shareId || null);
             setTitle(diagram.title || '');
             setDescription(diagram.description || '');
             setProjectId(diagram.projectId || null);
@@ -283,6 +321,8 @@ export default function MermaidApp() {
                 saveDisabled={saving}
                 activePage='editor'
                 onDuplicate={activeDiagramId ? handleDuplicate : undefined}
+                onShare={activeDiagramId && session ? () => setShareOpen(true) : undefined}
+                shared={Boolean(shareId)}
                 diagramId={activeDiagramId}
                 onRestoreVersion={handleRestoreVersion}
             />
@@ -397,6 +437,18 @@ export default function MermaidApp() {
                     </div>
                 </div>
             </main>
+
+            <ShareDialog
+                open={shareOpen && Boolean(activeDiagramId)}
+                onClose={() => setShareOpen(false)}
+                shareId={shareId}
+                busy={shareBusy}
+                hasUnsavedChanges={isDirty}
+                onEnable={() => runShareAction('enable')}
+                onReset={() => runShareAction('reset')}
+                onDisable={() => runShareAction('disable')}
+                onCopy={handleCopyShareLink}
+            />
 
             <AuthModal
                 open={authOpen}

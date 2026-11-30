@@ -1,0 +1,14 @@
+{
+  "version": "2018-05-29",
+  "operation": "UpdateItem",
+  "key": {
+    "userId": $util.dynamodb.toDynamoDBJson($ctx.identity.sub),
+    "id": $util.dynamodb.toDynamoDBJson($ctx.args.id)
+  },
+  "update": {
+    "expression": "REMOVE shareId"
+  },
+  "condition": {
+    "expression": "attribute_exists(id)"
+  }
+}

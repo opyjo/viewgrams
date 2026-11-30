@@ -1,0 +1,17 @@
+## Share ids come from $util.autoId() (UUIDs). Skip the lookup for anything else.
+#if($util.isNullOrEmpty($ctx.args.shareId) || $ctx.args.shareId.length() > 64)
+  #return
+#end
+
+{
+  "version": "2018-05-29",
+  "operation": "Query",
+  "index": "ShareIdIndex",
+  "query": {
+    "expression": "shareId = :shareId",
+    "expressionValues": {
+      ":shareId": $util.dynamodb.toDynamoDBJson($ctx.args.shareId)
+    }
+  },
+  "limit": 1
+}

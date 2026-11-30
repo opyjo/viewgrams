@@ -8,6 +8,7 @@ export interface Diagram {
     tags?: string[] | null;
     code: string;
     projectId?: string | null;
+    shareId?: string | null;
 }
 
 export interface DiagramSummary {
@@ -18,6 +19,7 @@ export interface DiagramSummary {
     createdAt?: string;
     updatedAt?: string;
     projectId?: string | null;
+    shareId?: string | null;
 }
 
 export interface CreateDiagramInput {
@@ -55,4 +57,21 @@ export interface ListDiagramsResult {
 
 export interface SearchDiagramsResult {
     searchDiagrams: DiagramSummary[];
+}
+
+export interface ShareDiagramResult {
+    shareDiagram: { id: string; shareId?: string | null } | null;
+}
+
+export interface UnshareDiagramResult {
+    unshareDiagram: { id: string; shareId?: string | null } | null;
+}
+
+/** Public, read-only view of a shared diagram (no owner data). */
+export interface SharedDiagram {
+    shareId: string;
+    title: string;
+    description?: string | null;
+    code: string;
+    updatedAt: string;
 }

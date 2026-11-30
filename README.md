@@ -53,6 +53,9 @@ NEXT_PUBLIC_COGNITO_CLIENT_ID=your_client_id
 NEXT_PUBLIC_COGNITO_REGION=us-east-2
 AWS_REGION=us-east-2
 AWS_S3_BUCKET=your_bucket_name
+# Server-only (no NEXT_PUBLIC_ prefix): AppSync API key for public share links.
+# Get it with `terraform -chdir=terraform output -raw appsync_share_api_key`.
+APPSYNC_SHARE_API_KEY=your_share_api_key
 ```
 Make sure your server/runtime has AWS credentials with permission to upload to the S3 bucket
 (`AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY` locally, or an IAM role in production).

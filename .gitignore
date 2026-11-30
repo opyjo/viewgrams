@@ -50,3 +50,9 @@ next-env.d.ts
 **/override.tf.json
 **/*_override.tf
 **/*_override.tf.json
+
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

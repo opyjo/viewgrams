@@ -1,0 +1,26 @@
+## Give the diagram a random, unguessable share id. Reuses the existing one unless
+## reset is true, which replaces it and so revokes the old link.
+#if($ctx.args.reset)
+  #set($expression = "SET shareId = :shareId")
+#else
+  #set($expression = "SET shareId = if_not_exists(shareId, :shareId)")
+#end
+
+{
+  "version": "2018-05-29",
+  "operation": "UpdateItem",
+  "key": {
+    "userId": $util.dynamodb.toDynamoDBJson($ctx.identity.sub),
+    "id": $util.dynamodb.toDynamoDBJson($ctx.args.id)
+  },
+  "update": {
+    "expression": "$expression",
+    "expressionValues": {
+      ":shareId": $util.dynamodb.toDynamoDBJson($util.autoId())
+    }
+  },
+  ## Without this, sharing a missing (or someone else's) id would create a stub item.
+  "condition": {
+    "expression": "attribute_exists(id)"
+  }
+}

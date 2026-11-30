@@ -12,6 +12,7 @@ export const GET_DIAGRAM = gql`
       updatedAt
       tags
       projectId
+      shareId
     }
   }
 `;
@@ -28,6 +29,7 @@ export const LIST_DIAGRAMS = gql`
         updatedAt
         tags
         projectId
+        shareId
       }
       nextToken
     }
@@ -48,6 +50,7 @@ export const SEARCH_DIAGRAMS = gql`
       updatedAt
       tags
       projectId
+      shareId
     }
   }
 `;
