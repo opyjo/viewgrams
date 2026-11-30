@@ -1,0 +1,15 @@
+#if($ctx.error)
+  $util.error($ctx.error.message, $ctx.error.type)
+#end
+#if($util.isNull($ctx.result) || $ctx.result.items.isEmpty())
+  #return
+#end
+## Return only the public fields; userId and the thumbnail stay private.
+#set($item = $ctx.result.items[0])
+$util.toJson({
+  "shareId": $item.shareId,
+  "title": $item.title,
+  "description": $item.description,
+  "code": $item.code,
+  "updatedAt": $item.updatedAt
+})

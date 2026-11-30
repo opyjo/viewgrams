@@ -32,4 +32,10 @@ resource "random_string" "suffix" {
   length  = 6
   special = false
   upper   = false
+
+  # Importing a random_string records the default character sets, and changing them
+  # forces a new value, which would replace the Cognito domain. The value is what matters.
+  lifecycle {
+    ignore_changes = [special, upper]
+  }
 }

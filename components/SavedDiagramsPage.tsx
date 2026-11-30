@@ -13,7 +13,7 @@ import { sanitizeSvg } from '@/lib/sanitize';
 import { CREATE_DIAGRAM, DELETE_DIAGRAM } from '@/graphql/mutations';
 import { LIST_DIAGRAMS, SEARCH_DIAGRAMS } from '@/graphql/queries';
 import { LIST_PROJECTS } from '@/graphql/projectQueries';
-import { Copy, ExternalLink, FilePlus2, Files, Loader2, Search, Trash2 } from 'lucide-react';
+import { Copy, ExternalLink, FilePlus2, Files, Link2, Loader2, Search, Trash2 } from 'lucide-react';
 import ProjectSidebar from '@/components/projects/ProjectSidebar';
 import type { DiagramSummary, ListDiagramsResult, SearchDiagramsResult, CreateDiagramInput, CreateDiagramResult } from '@/types/diagram';
 import type { Project } from '@/types/project';
@@ -326,7 +326,18 @@ export default function SavedDiagramsPage() {
                                     >
                                         <div className='flex items-start justify-between gap-3 mb-3'>
                                             <div className='flex-1 min-w-0'>
-                                                <h3 className='text-sm font-semibold text-slate-900 line-clamp-1 mb-1'>{diagram.title}</h3>
+                                                <div className='flex items-center gap-1.5 mb-1 min-w-0'>
+                                                    <h3 className='text-sm font-semibold text-slate-900 line-clamp-1'>{diagram.title}</h3>
+                                                    {diagram.shareId && (
+                                                        <span
+                                                            className='shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700'
+                                                            title='Anyone with the link can view this diagram'
+                                                        >
+                                                            <Link2 size={10} />
+                                                            Shared
+                                                        </span>
+                                                    )}
+                                                </div>
                                                 {diagram.description ? (
                                                     <p className='text-xs text-slate-500 line-clamp-2'>{diagram.description}</p>
                                                 ) : null}

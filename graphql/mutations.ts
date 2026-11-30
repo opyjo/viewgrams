@@ -37,3 +37,21 @@ export const DELETE_DIAGRAM = gql`
     }
   }
 `;
+
+export const SHARE_DIAGRAM = gql`
+  mutation ShareDiagram($id: ID!, $reset: Boolean) {
+    shareDiagram(id: $id, reset: $reset) {
+      id
+      shareId
+    }
+  }
+`;
+
+export const UNSHARE_DIAGRAM = gql`
+  mutation UnshareDiagram($id: ID!) {
+    unshareDiagram(id: $id) {
+      id
+      shareId
+    }
+  }
+`;

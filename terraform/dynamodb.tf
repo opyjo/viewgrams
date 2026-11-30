@@ -19,11 +19,25 @@ resource "aws_dynamodb_table" "diagrams" {
     type = "S"
   }
 
+  attribute {
+    name = "shareId"
+    type = "S"
+  }
+
   global_secondary_index {
     name            = "UserProjectIndex"
     hash_key        = "userId"
     range_key       = "projectId"
     projection_type = "ALL"
+  }
+
+  # Public share links. Sparse: only shared diagrams have a shareId.
+  # Leaves out svgPreview and tags to keep the index small.
+  global_secondary_index {
+    name               = "ShareIdIndex"
+    hash_key           = "shareId"
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["title", "description", "code", "updatedAt"]
   }
 
   tags = {

@@ -9,11 +9,30 @@ resource "aws_appsync_graphql_api" "diagrams" {
     user_pool_id   = aws_cognito_user_pool.main.id
   }
 
+  # Only fields marked @aws_api_key in the schema (getSharedDiagram) accept the API key.
+  additional_authentication_provider {
+    authentication_type = "API_KEY"
+  }
+
   schema = file("${path.module}/schema.graphql")
 
   tags = {
     Name = "${var.app_name}-graphql-api"
   }
+}
+
+# Server-side key for public share links. The Next.js server sends it; it is never shipped
+# to the browser. AppSync keys last at most 365 days: any apply more than 180 days after
+# the last rotation pushes the expiry out again (same key value).
+resource "time_rotating" "share_api_key" {
+  rotation_days = 180
+}
+
+resource "aws_appsync_api_key" "share" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  description = "Public share links (getSharedDiagram only)"
+  # 364 days, on the hour (AppSync rounds down to the hour).
+  expires = formatdate("YYYY-MM-DD'T'hh:00:00Z", timeadd(time_rotating.share_api_key.rfc3339, "8736h"))
 }
 
 # IAM Role for AppSync to access DynamoDB
@@ -262,4 +281,39 @@ resource "aws_appsync_resolver" "move_all_diagrams_to_uncategorized" {
 
   request_template  = file("${path.module}/resolvers/Mutation.moveAllDiagramsToUncategorized.req.vtl")
   response_template = file("${path.module}/resolvers/Mutation.moveAllDiagramsToUncategorized.res.vtl")
+}
+
+# ==================== SHARE LINK RESOLVERS ====================
+
+# Query: getSharedDiagram (API key)
+resource "aws_appsync_resolver" "get_shared_diagram" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  type        = "Query"
+  field       = "getSharedDiagram"
+  data_source = aws_appsync_datasource.diagrams.name
+
+  request_template  = file("${path.module}/resolvers/Query.getSharedDiagram.req.vtl")
+  response_template = file("${path.module}/resolvers/Query.getSharedDiagram.res.vtl")
+}
+
+# Mutation: shareDiagram
+resource "aws_appsync_resolver" "share_diagram" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  type        = "Mutation"
+  field       = "shareDiagram"
+  data_source = aws_appsync_datasource.diagrams.name
+
+  request_template  = file("${path.module}/resolvers/Mutation.shareDiagram.req.vtl")
+  response_template = file("${path.module}/resolvers/Mutation.shareDiagram.res.vtl")
+}
+
+# Mutation: unshareDiagram
+resource "aws_appsync_resolver" "unshare_diagram" {
+  api_id      = aws_appsync_graphql_api.diagrams.id
+  type        = "Mutation"
+  field       = "unshareDiagram"
+  data_source = aws_appsync_datasource.diagrams.name
+
+  request_template  = file("${path.module}/resolvers/Mutation.unshareDiagram.req.vtl")
+  response_template = file("${path.module}/resolvers/Mutation.unshareDiagram.res.vtl")
 }

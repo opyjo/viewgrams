@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Cloud, Copy, Eye, LogIn, LogOut, Plus, Save, Sparkles } from 'lucide-react';
+import { Cloud, Copy, Eye, LogIn, LogOut, Plus, Save, Share2, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import ExportDropdown from './ExportDropdown';
 import VersionHistory from '@/components/editor/VersionHistory';
@@ -17,6 +17,9 @@ interface HeaderProps {
     onSignOut?: () => void;
     onSignIn?: () => void;
     onDuplicate?: () => void;
+    onShare?: () => void;
+    /** The diagram has a public link. */
+    shared?: boolean;
     diagramId?: string | null;
     onRestoreVersion?: (code: string) => void;
     status?: 'connected' | 'offline';
@@ -36,6 +39,8 @@ export default function Header({
     onSignOut,
     onSignIn,
     onDuplicate,
+    onShare,
+    shared,
     diagramId,
     onRestoreVersion,
     status = 'offline',
@@ -128,6 +133,17 @@ export default function Header({
                                 diagramId={diagramId}
                                 onRestore={onRestoreVersion}
                             />
+                        )}
+                        {onShare && (
+                            <button
+                                onClick={onShare}
+                                className='relative flex items-center gap-2 px-3 py-2 text-slate-200 hover:bg-white/10 rounded-full transition-all text-sm font-medium'
+                                title={shared ? 'Shared by link' : 'Share diagram'}
+                            >
+                                <Share2 size={16} />
+                                <span className='hidden lg:inline'>Share</span>
+                                {shared && <span className='absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-400' aria-label='Shared' />}
+                            </button>
                         )}
                         {onExport && <ExportDropdown onExport={onExport} />}
                         {onSave && (

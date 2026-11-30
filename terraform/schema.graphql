@@ -11,7 +11,18 @@ type Diagram {
   svgPreview: String
   tags: [String!]
   projectId: String
+  # Set while the diagram has a public link; anyone with /shared/<shareId> can view it.
+  shareId: String
   createdAt: AWSDateTime!
+  updatedAt: AWSDateTime!
+}
+
+# Read-only public view of a shared diagram. Leaves out userId and other owner data.
+type SharedDiagram @aws_api_key {
+  shareId: ID!
+  title: String!
+  description: String
+  code: String!
   updatedAt: AWSDateTime!
 }
 
@@ -74,6 +85,8 @@ type Query {
   searchDiagrams(searchTerm: String!, projectId: String): [Diagram!]!
   getProject(projectId: ID!): Project
   listProjects(limit: Int, nextToken: String): ProjectConnection!
+  # Public (API key): called by the Next.js server for /shared/<shareId>, never from the browser.
+  getSharedDiagram(shareId: ID!): SharedDiagram @aws_api_key
 }
 
 type Mutation {
@@ -84,6 +97,10 @@ type Mutation {
   updateProject(input: UpdateProjectInput!): Project
   deleteProject(projectId: ID!): Project
   moveAllDiagramsToUncategorized(projectId: ID!): Int!
+  # Turns on the public link (keeps the existing one unless reset is true, which revokes it).
+  shareDiagram(id: ID!, reset: Boolean): Diagram
+  # Turns off the public link.
+  unshareDiagram(id: ID!): Diagram
 }
 
 type Subscription {
