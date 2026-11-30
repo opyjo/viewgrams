@@ -13,6 +13,9 @@ export function useKeyboardShortcuts({ onSave, onExport, onNew }: ShortcutHandle
         const handler = (e: KeyboardEvent) => {
             const mod = e.metaKey || e.ctrlKey;
             if (!mod) return;
+            // The code editor has the same shortcuts and handles them first; without this
+            // check Cmd+S / Cmd+E fired twice (duplicate saves and downloads).
+            if (e.defaultPrevented) return;
 
             if (e.key === 's') {
                 e.preventDefault();

@@ -124,7 +124,11 @@ button:disabled {
 }
 
 /* Mermaid SVG fixes */
-#mermaid-preview svg {
-  max-width: 100%;
-  height: auto;
+/* DiagramViewport sizes .diagram-canvas to the zoomed diagram; the SVG fills it.
+   Mermaid adds an inline max-width that would cap zooming, so it is overridden here. */
+.diagram-canvas svg {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
 }
