@@ -1,10 +1,19 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { EditorState } from '@codemirror/state';
-import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection, placeholder as cmPlaceholder } from '@codemirror/view';
+import { Compartment, EditorState } from '@codemirror/state';
+import {
+    EditorView,
+    keymap,
+    lineNumbers,
+    highlightActiveLine,
+    highlightActiveLineGutter,
+    drawSelection,
+    placeholder as cmPlaceholder,
+} from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
+import { useTheme, type AppTheme } from '@/contexts/ThemeContext';
 
 interface MermaidCodeMirrorProps {
     value: string;
@@ -12,50 +21,71 @@ interface MermaidCodeMirrorProps {
     onSave?: () => void;
     onExport?: () => void;
     onNew?: () => void;
+    onCursorChange?: (pos: { line: number; col: number }) => void;
     placeholder?: string;
 }
 
-const lightTheme = EditorView.theme({
-    '&': {
-        height: '100%',
-        fontSize: '13px',
-        backgroundColor: 'transparent',
-    },
-    '.cm-content': {
-        fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace',
-        lineHeight: '1.6',
-        padding: '16px',
-        caretColor: '#1e293b',
-    },
-    '.cm-gutters': {
-        backgroundColor: 'transparent',
-        border: 'none',
-        color: '#94a3b8',
-    },
-    '.cm-lineNumbers .cm-gutterElement': {
-        padding: '0 8px 0 16px',
-        minWidth: '32px',
-    },
-    '.cm-activeLine': {
-        backgroundColor: 'rgba(59, 130, 246, 0.04)',
-    },
-    '.cm-activeLineGutter': {
-        backgroundColor: 'transparent',
-        color: '#475569',
-    },
-    '.cm-selectionBackground': {
-        backgroundColor: 'rgba(59, 130, 246, 0.15) !important',
-    },
-    '.cm-cursor': {
-        borderLeftColor: '#1e293b',
-    },
-    '&.cm-focused .cm-selectionBackground': {
-        backgroundColor: 'rgba(59, 130, 246, 0.15) !important',
-    },
-    '.cm-scroller': {
-        overflow: 'auto',
-    },
-});
+function buildEditorTheme(mode: AppTheme) {
+    const isDark = mode === 'dark';
+    return EditorView.theme(
+        {
+            '&': {
+                height: '100%',
+                fontSize: '13px',
+                backgroundColor: 'transparent',
+                color: isDark ? '#f2f1ec' : '#171715',
+            },
+            '.cm-content': {
+                fontFamily: 'var(--font-mono)',
+                lineHeight: '1.68',
+                padding: '14px 16px',
+                caretColor: isDark ? '#2dd4bf' : '#0f766e',
+            },
+            '.cm-gutters': {
+                backgroundColor: 'transparent',
+                border: 'none',
+                color: isDark ? '#5a5850' : '#aba79c',
+                paddingRight: '4px',
+            },
+            '.cm-lineNumbers .cm-gutterElement': {
+                padding: '0 10px 0 14px',
+                minWidth: '38px',
+                fontSize: '11.5px',
+                fontFamily: 'var(--font-mono)',
+            },
+            '.cm-activeLine': {
+                backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : 'rgba(23, 23, 21, 0.03)',
+            },
+            '.cm-activeLineGutter': {
+                backgroundColor: 'transparent',
+                color: isDark ? '#d6d4cc' : '#57544c',
+                fontWeight: '600',
+            },
+            '.cm-selectionBackground': {
+                backgroundColor: isDark
+                    ? 'rgba(45, 212, 191, 0.22) !important'
+                    : 'rgba(15, 118, 110, 0.16) !important',
+            },
+            '&.cm-focused .cm-selectionBackground': {
+                backgroundColor: isDark
+                    ? 'rgba(45, 212, 191, 0.25) !important'
+                    : 'rgba(15, 118, 110, 0.18) !important',
+            },
+            '.cm-cursor': {
+                borderLeftColor: isDark ? '#2dd4bf' : '#0f766e',
+                borderLeftWidth: '2px',
+            },
+            '.cm-scroller': {
+                overflow: 'auto',
+                fontFamily: 'var(--font-mono)',
+            },
+            '.cm-placeholder': {
+                color: isDark ? '#66635b' : '#9c988d',
+            },
+        },
+        { dark: isDark }
+    );
+}
 
 export default function MermaidCodeMirror({
     value,
@@ -63,19 +93,25 @@ export default function MermaidCodeMirror({
     onSave,
     onExport,
     onNew,
-    placeholder = 'Enter Mermaid code here...',
+    onCursorChange,
+    placeholder = 'Write Mermaid diagram syntax here...',
 }: MermaidCodeMirrorProps) {
+    const { theme } = useTheme();
     const containerRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<EditorView | null>(null);
+    const themeCompartmentRef = useRef(new Compartment());
+
     const onChangeRef = useRef(onChange);
     const onSaveRef = useRef(onSave);
     const onExportRef = useRef(onExport);
     const onNewRef = useRef(onNew);
+    const onCursorChangeRef = useRef(onCursorChange);
 
     useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
     useEffect(() => { onSaveRef.current = onSave; }, [onSave]);
     useEffect(() => { onExportRef.current = onExport; }, [onExport]);
     useEffect(() => { onNewRef.current = onNew; }, [onNew]);
+    useEffect(() => { onCursorChangeRef.current = onCursorChange; }, [onCursorChange]);
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -103,13 +139,22 @@ export default function MermaidCodeMirror({
                 history(),
                 lineNumbers(),
                 highlightActiveLine(),
+                highlightActiveLineGutter(),
                 drawSelection(),
                 markdown(),
-                lightTheme,
+                themeCompartmentRef.current.of(buildEditorTheme(theme)),
                 cmPlaceholder(placeholder),
                 EditorView.updateListener.of((update) => {
                     if (update.docChanged) {
                         onChangeRef.current(update.state.doc.toString());
+                    }
+                    if (update.selectionSet || update.docChanged) {
+                        const head = update.state.selection.main.head;
+                        const lineObj = update.state.doc.lineAt(head);
+                        onCursorChangeRef.current?.({
+                            line: lineObj.number,
+                            col: head - lineObj.from + 1,
+                        });
                     }
                 }),
                 EditorView.lineWrapping,
@@ -127,9 +172,18 @@ export default function MermaidCodeMirror({
             view.destroy();
             viewRef.current = null;
         };
-        // Only create editor once
+        // Only initialize editor once
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // Dynamically switch theme via Compartment without recreating editor
+    useEffect(() => {
+        const view = viewRef.current;
+        if (!view) return;
+        view.dispatch({
+            effects: themeCompartmentRef.current.reconfigure(buildEditorTheme(theme)),
+        });
+    }, [theme]);
 
     // Sync external value changes
     useEffect(() => {
@@ -143,5 +197,5 @@ export default function MermaidCodeMirror({
         }
     }, [value]);
 
-    return <div ref={containerRef} className="h-full w-full overflow-hidden" />;
+    return <div ref={containerRef} className="h-full w-full overflow-hidden custom-scrollbar" />;
 }
