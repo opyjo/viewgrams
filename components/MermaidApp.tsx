@@ -22,7 +22,8 @@ import { saveVersion } from '@/lib/version-history';
 import { renderMermaid } from '@/lib/mermaid-utils';
 import { sanitizeSvg } from '@/lib/sanitize';
 import { svgPreviewForSave } from '@/lib/svg-utils';
-import { exportDiagram, type ExportType } from '@/lib/export';
+import { runExportAction, thumbnailForCode, type ExportAction } from '@/lib/export';
+import { getThemeFromCode, setThemeInCode, type ThemeId } from '@/lib/mermaid-theme';
 import { CREATE_DIAGRAM, UPDATE_DIAGRAM } from '@/graphql/mutations';
 import { GET_DIAGRAM } from '@/graphql/queries';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -91,9 +92,11 @@ export default function MermaidApp() {
         clearDraft(activeDiagramId);
     };
 
-    const handleExport = useCallback(async (type: ExportType) => {
+    const handleExport = useCallback(async (action: ExportAction) => {
         try {
-            await exportDiagram(code, title, type);
+            // Called synchronously from the click so clipboard writes keep the user gesture.
+            const message = await runExportAction(action, code, title);
+            if (message) toast(message);
         } catch (error) {
             toast(error instanceof Error ? error.message : 'Export failed.', 'error');
         }
@@ -125,7 +128,7 @@ export default function MermaidApp() {
                 return;
             }
 
-            const svgPreview = svgPreviewForSave(sanitizeSvg(freshSvg), code);
+            const svgPreview = svgPreviewForSave(thumbnailForCode(sanitizeSvg(freshSvg), code), code);
             const resolvedTitle = title.trim() || `Untitled Diagram ${new Date().toLocaleString()}`;
             const input = {
                 title: resolvedTitle,
@@ -249,6 +252,10 @@ export default function MermaidApp() {
         setEditorWidth((prev) => Math.min(70, Math.max(25, prev + deltaPercent)));
     }, []);
 
+    const handleThemeChange = useCallback((theme: ThemeId) => {
+        setCode((current) => setThemeInCode(current, theme));
+    }, []);
+
     const handleRestoreVersion = (versionCode: string) => {
         setCode(versionCode);
         toast('Version restored');
@@ -352,7 +359,8 @@ export default function MermaidApp() {
                 </div>
 
                 {/* Editor + Preview */}
-                <div ref={containerRef} className='flex-1 flex overflow-hidden gap-4 md:gap-0 md:pl-4'>
+                {/* min-w-0 here and on the preview column: flex items otherwise grow to fit a zoomed diagram. */}
+                <div ref={containerRef} className='flex-1 min-w-0 flex overflow-hidden gap-4 md:gap-0 md:pl-4'>
                     {/* Desktop: side-by-side with resize. Mobile: tab-based */}
                     <div
                         className={`md:flex md:overflow-hidden ${mobileTab === 'code' ? 'flex flex-1' : 'hidden'} md:!flex`}
@@ -378,11 +386,13 @@ export default function MermaidApp() {
                         <ResizeHandle onResize={handleResize} />
                     </div>
 
-                    <div className={`md:flex md:flex-1 ${mobileTab === 'preview' ? 'flex flex-1' : 'hidden'} md:!flex`}>
+                    <div className={`min-w-0 md:flex md:flex-1 ${mobileTab === 'preview' ? 'flex flex-1' : 'hidden'} md:!flex`}>
                         <PreviewPanel
                             code={debouncedCode}
                             className='flex-1 fade-up'
                             onView={handleView}
+                            theme={getThemeFromCode(code)}
+                            onThemeChange={handleThemeChange}
                         />
                     </div>
                 </div>

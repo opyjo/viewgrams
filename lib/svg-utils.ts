@@ -68,6 +68,29 @@ export function withExplicitSize(svg: string, size: SvgSize): string {
     return svg.replace(tag, next);
 }
 
+/**
+ * Paint a background behind the diagram. Mermaid leaves SVGs transparent, which makes
+ * dark-theme diagrams (light text) unreadable when opened on a white page.
+ */
+export function withBackground(svg: string, color: string): string {
+    const tag = rootTag(svg);
+    if (!tag) return svg;
+    const rule = `background-color: ${color}`;
+    let next: string;
+    if (/\sstyle\s*=\s*["']/i.test(tag)) {
+        next = tag.replace(/\sstyle\s*=\s*(["'])(.*?)\1/i, (_m, quote: string, style: string) => {
+            const rules = style
+                .split(';')
+                .map((r) => r.trim())
+                .filter((r) => r && !/^background(-color)?\s*:/i.test(r));
+            return ` style=${quote}${[...rules, rule].join('; ')}${quote}`;
+        });
+    } else {
+        next = tag.replace(/^<svg\b/i, `<svg style="${rule}"`);
+    }
+    return svg.replace(tag, next);
+}
+
 export function byteLength(value: string): number {
     return new TextEncoder().encode(value).length;
 }

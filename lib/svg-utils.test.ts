@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getSvgSize, MAX_SVG_PREVIEW_BYTES, sanitizeFilename, svgPreviewForSave, withExplicitSize } from './svg-utils';
+import { getSvgSize, MAX_SVG_PREVIEW_BYTES, sanitizeFilename, svgPreviewForSave, withBackground, withExplicitSize } from './svg-utils';
 
 const mermaidSvg =
     '<svg id="m1" width="100%" xmlns="http://www.w3.org/2000/svg" style="max-width: 412.5px; background-color: white;" viewBox="-8 -8 412.5 230" role="graphics-document"><g><rect width="10" height="10"/></g></svg>';
@@ -68,5 +68,18 @@ describe('sanitizeFilename', () => {
     it('produces a safe filename', () => {
         expect(sanitizeFilename('My / Flow: v2')).toBe('My-Flow-v2');
         expect(sanitizeFilename('***')).toBe('diagram');
+    });
+});
+
+describe('withBackground', () => {
+    it('replaces an existing background and keeps other rules', () => {
+        const out = withBackground(mermaidSvg, '#333333');
+        const root = out.match(/<svg[^>]*>/)![0];
+        expect(root).toContain('style="max-width: 412.5px; background-color: #333333"');
+        expect(root.match(/background/g)).toHaveLength(1);
+    });
+
+    it('adds a style attribute when there is none', () => {
+        expect(withBackground('<svg viewBox="0 0 1 1"></svg>', '#333')).toBe('<svg style="background-color: #333" viewBox="0 0 1 1"></svg>');
     });
 });

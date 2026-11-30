@@ -6,11 +6,12 @@ import { Cloud, Copy, Eye, LogIn, LogOut, Plus, Save, Sparkles } from 'lucide-re
 import { cn } from '@/lib/utils';
 import ExportDropdown from './ExportDropdown';
 import VersionHistory from '@/components/editor/VersionHistory';
+import type { ExportAction } from '@/lib/export';
 
 interface HeaderProps {
     title?: string;
     onSave?: () => void;
-    onExport?: (type: 'svg' | 'png') => void;
+    onExport?: (action: ExportAction) => void;
     onView?: () => void;
     onNew?: () => void;
     onSignOut?: () => void;
